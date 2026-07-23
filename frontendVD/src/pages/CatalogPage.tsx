@@ -12,7 +12,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, X, ArrowLeft, ShoppingBag, Star, Crown, Trophy } from 'lucide-react';
+import { Search, X, ArrowLeft, ShoppingBag, Star, Crown, Trophy, LayoutGrid, Flower, Droplets, Container, Sparkles, Palette, Wind, Gem, Users, User, Venus } from 'lucide-react';
 import { clsx } from 'clsx';
 import '../css/CatalogPage.css';
 import '../css/ProductRail.css';
@@ -50,6 +50,26 @@ const URL_TYPE_MAP: Record<string, string> = {
   lotion: 'LOTION', cream: 'CREAM', shampoo: 'SHAMPOO',
   makeup: 'MAKEUP', splash: 'SPLASH', accessory: 'ACCESSORY', essence: 'ESSENCE',
 };
+
+type ChipIcon = typeof LayoutGrid;
+
+const TYPE_CHIPS: { value: string; label: string; icon: ChipIcon }[] = [
+  { value: 'ALL', label: 'Todos', icon: LayoutGrid },
+  { value: 'ESSENCE', label: 'Esencias', icon: Flower },
+  { value: 'LOTION', label: 'Lociones', icon: Droplets },
+  { value: 'CREAM', label: 'Cremas', icon: Container },
+  { value: 'SHAMPOO', label: 'Shampoo', icon: Sparkles },
+  { value: 'MAKEUP', label: 'Maquillaje', icon: Palette },
+  { value: 'SPLASH', label: 'Splash', icon: Wind },
+  { value: 'ACCESSORY', label: 'Accesorios', icon: Gem },
+];
+
+const GENDER_CHIPS: { value: string; label: string; icon: ChipIcon }[] = [
+  { value: 'ALL', label: 'Todos', icon: Users },
+  { value: 'MUJER', label: 'Mujer', icon: Venus },
+  { value: 'HOMBRE', label: 'Hombre', icon: User },
+  { value: 'UNISEX', label: 'Unisex', icon: Users },
+];
 
 function parseProducts(data: unknown): Product[] {
   if (Array.isArray(data)) return data;
@@ -101,21 +121,32 @@ export default function CatalogPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [selectedType, setSelectedType] = useState('ALL');
+  const [selectedGender, setSelectedGender] = useState('ALL');
 
   const isSearching = debouncedSearch.length > 0;
   const hasUrlFilter = urlTipo !== null;
+  const hasChipFilter = selectedType !== 'ALL' || selectedGender !== 'ALL';
   const urlFilterType = urlTipo ? (URL_TYPE_MAP[urlTipo] ?? null) : null;
-  const isGridMode = isSearching || hasUrlFilter;
+  const effectiveType = urlFilterType ?? (selectedType !== 'ALL' ? selectedType : null);
+  const effectiveGender = urlGenero ? urlGenero.toUpperCase() : (selectedGender !== 'ALL' ? selectedGender : null);
+  const isGridMode = isSearching || hasUrlFilter || hasChipFilter;
 
   const activeFilterLabel = (() => {
-    if (urlFilterType === 'ESSENCE') return 'Esencias';
-    if (urlFilterType && TYPE_META[urlFilterType]) return TYPE_META[urlFilterType].title;
+    if (effectiveType === 'ESSENCE') return 'Esencias';
+    if (effectiveType && TYPE_META[effectiveType]) return TYPE_META[effectiveType].title;
+    if (effectiveGender) {
+      const chip = GENDER_CHIPS.find((c) => c.value === effectiveGender);
+      return chip?.label ?? effectiveGender;
+    }
     return null;
   })();
 
   const clearFilters = useCallback(() => {
     setSearchTerm('');
     setDebouncedSearch('');
+    setSelectedType('ALL');
+    setSelectedGender('ALL');
     setSearchParams({}, { replace: true });
     setVisibleCount(PAGE_SIZE);
   }, [setSearchParams]);
@@ -202,11 +233,11 @@ export default function CatalogPage() {
   const filteredProducts = useMemo(() => {
     let list = allProducts;
 
-    if (urlFilterType && urlFilterType !== 'ESSENCE') {
-      list = list.filter((p) => p.productType === urlFilterType);
+    if (effectiveType && effectiveType !== 'ESSENCE') {
+      list = list.filter((p) => p.productType === effectiveType);
     }
-    if (urlGenero) {
-      list = list.filter((p) => p.gender === urlGenero.toUpperCase());
+    if (effectiveGender) {
+      list = list.filter((p) => p.gender === effectiveGender);
     }
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
@@ -214,13 +245,13 @@ export default function CatalogPage() {
     }
 
     return sortProducts(list, 'name');
-  }, [allProducts, urlFilterType, urlGenero, debouncedSearch]);
+  }, [allProducts, effectiveType, effectiveGender, debouncedSearch]);
 
   const filteredEssences = useMemo(() => {
     let list = allEssences;
 
-    if (urlGenero) {
-      list = list.filter((e) => e.gender === urlGenero.toUpperCase());
+    if (effectiveGender) {
+      list = list.filter((e) => e.gender === effectiveGender);
     }
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
@@ -232,7 +263,7 @@ export default function CatalogPage() {
       );
     }
     return list;
-  }, [allEssences, urlGenero, debouncedSearch]);
+  }, [allEssences, effectiveGender, debouncedSearch]);
 
   const visibleProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;
@@ -290,6 +321,46 @@ export default function CatalogPage() {
         </div>
       </div>
 
+      {/* ── Filter chips ───────────────────────────────────────────────── */}
+      <div className="catalog-filters-bar px-4">
+        <div className="catalog-filters-scroll">
+          <div className="catalog-filters-wrapper" role="listbox" aria-label="Filtrar por tipo de producto">
+            {TYPE_CHIPS.map((chip) => {
+              const Icon = chip.icon;
+              return (
+                <button
+                  key={chip.value}
+                  onClick={() => { setSelectedType(chip.value); setVisibleCount(PAGE_SIZE); if (urlTipo && chip.value === 'ALL') setSearchParams({}, { replace: true }); }}
+                  className={clsx('catalog-chip', (effectiveType === chip.value || (chip.value === 'ALL' && !effectiveType)) && 'catalog-chip--active')}
+                  role="option"
+                  aria-selected={effectiveType === chip.value}
+                >
+                  <Icon size={14} strokeWidth={1.8} />
+                  {chip.label}
+                </button>
+              );
+            })}
+
+            <span className="catalog-chip__separator" aria-hidden="true" />
+            {GENDER_CHIPS.filter((c) => c.value !== 'ALL').map((chip) => {
+              const Icon = chip.icon;
+              return (
+                <button
+                  key={chip.value}
+                  onClick={() => { setSelectedGender(chip.value); setVisibleCount(PAGE_SIZE); }}
+                  className={clsx('catalog-chip', effectiveGender === chip.value && 'catalog-chip--active')}
+                  role="option"
+                  aria-selected={effectiveGender === chip.value}
+                >
+                  <Icon size={14} strokeWidth={1.8} />
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       <div className="catalog-content">
         {/* ═══════════════════════════════════════════════════════════════════
             MODE: GRID (search or URL filter active)
@@ -310,7 +381,7 @@ export default function CatalogPage() {
             </div>
 
             {/* Essences grid */}
-            {(urlFilterType === 'ESSENCE' || !urlFilterType) && (
+            {(effectiveType === 'ESSENCE' || !effectiveType) && (
               <>
                 {essLoading && (
                   <div className="catalog-grid">
@@ -336,7 +407,7 @@ export default function CatalogPage() {
             )}
 
             {/* Products grid */}
-            {urlFilterType !== 'ESSENCE' && (
+            {effectiveType !== 'ESSENCE' && (
               <>
                 {isLoading && (
                   <div className="catalog-grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="catalog-skeleton" style={{ height: '13.5rem' }} />)}</div>
