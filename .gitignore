@@ -1,8 +1,15 @@
 # Secretos — NUNCA subir a Git
 .env
+**/.env
 
 # Mantener la plantilla de ejemplo
 !.env.example
+!.env.railway.example
+
+# OpenCode — tooling interno
+.opencode/
+.agents/
+skills-lock.json
 
 # Logs
 *.log
@@ -15,22 +22,11 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 
-# OpenCode temp/cache
-.opencode/cache/
-.opencode/tmp/
-
 # Node
 node_modules/
 dist/
 coverage/
 
-# Environment
-.env
-.env.local
-
 # Certificates
 *.pfx
-
-# OS
-.DS_Store
-Thumbs.db
+*.pem
