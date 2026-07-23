@@ -280,6 +280,9 @@ export interface Product {
   /** Available units in warehouse. */
   stockUnits: number;
   photoUrl?: string;
+  /** ISO 8601 creation timestamp. */
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

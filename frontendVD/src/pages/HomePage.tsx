@@ -4,14 +4,13 @@
  * Sections (full-screen scroll-snap):
  *  1. Cinematic hero   — Glass blobs, falling petals, Playfair heading, dual CTA
  *  2. Bento Grid       — ¿Por qué elegirnos? 4 premium cards
- *  3. Colección        — Featured products horizontal scroll
- *  4. Loyalty teaser   — Conditional on auth state + fog/mist effect
+ *  3. Catálogo Bento   — Category discovery grid replacing old Collection
+ *  4. Loyalty teaser   — Conditional on auth state
  *
- * BottomTabBar fixed at bottom (outside scroll container).
- *
- * Styling: Pure CSS in HomePage.css (no Tailwind).
+ * BottomTabBar fixed at bottom.
  */
 
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import '../css/HomePage.css';
@@ -25,10 +24,21 @@ import { useScrollReveal } from '../hooks/useScrollReveal';
 import {
   HeroSection,
   BentoSection,
-  CollectionSection,
+  CatalogBentoSection,
   LoyaltySection,
 } from '../components/home';
 import type { Product, GramAccount } from '../types';
+
+const CATEGORY_ORDER = ['LOTION_MUJER', 'LOTION_HOMBRE', 'CREAM', 'SHAMPOO', 'MAKEUP', 'SPLASH', 'ACCESSORY'];
+
+function parseProducts(data: unknown): Product[] {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object' && 'data' in data) {
+    const inner = (data as Record<string, unknown>).data;
+    if (Array.isArray(inner)) return inner;
+  }
+  return [];
+}
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -36,7 +46,6 @@ export default function HomePage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const cartItems = useCartStore((s) => s.items);
   const cartCount = cartItems.length;
-  const addItem = useCartStore((s) => s.addItem);
 
   const addRef = useScrollReveal();
 
@@ -51,14 +60,23 @@ export default function HomePage() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const products: Product[] = (() => {
-    const raw = Array.isArray(productsData?.data)
-      ? productsData.data
-      : Array.isArray(productsData?.data?.products)
-        ? productsData.data.products
-        : [];
-    return raw.filter((p: Product) => p.active).slice(0, 6);
-  })();
+  const allProducts = useMemo(() => {
+    return parseProducts(productsData).filter((p: Product) => p.active);
+  }, [productsData]);
+
+  const productsByType = useMemo(() => {
+    const map: Record<string, Product[]> = {};
+    for (const type of CATEGORY_ORDER) map[type] = [];
+    for (const p of allProducts) {
+      if (p.productType === 'LOTION') {
+        if (p.gender === 'HOMBRE') map['LOTION_HOMBRE'].push(p);
+        else map['LOTION_MUJER'].push(p);
+      } else if (map[p.productType]) {
+        map[p.productType].push(p);
+      }
+    }
+    return map;
+  }, [allProducts]);
 
   const { data: gramRes } = useQuery({
     queryKey: queryKeys.gramAccount,
@@ -80,14 +98,11 @@ export default function HomePage() {
 
       <BentoSection addRef={addRef} />
 
-      <CollectionSection
-        products={products}
+      <CatalogBentoSection
+        productsByType={productsByType}
         isLoading={productsLoading}
         isError={productsError}
         onRetry={retryProducts}
-        onProductPress={(id) => navigate(`/productos/${id}`)}
-        onAddToCart={(product) => addItem(product, 1)}
-        addRef={addRef}
       />
 
       <LoyaltySection
