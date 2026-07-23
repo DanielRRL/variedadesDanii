@@ -137,7 +137,7 @@ export function CatalogBentoSection({ productsByType, isLoading, isError, onRetr
   );
 
   return (
-    <section className="home-catalog-bento" aria-labelledby="catalog-bento-heading">
+    <section className="home-catalog-bento home-section" aria-labelledby="catalog-bento-heading">
       <div className="home-catalog-bento__inner">
         <div className="home-catalog-bento__header">
           <div>

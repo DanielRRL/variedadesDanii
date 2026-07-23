@@ -1929,6 +1929,12 @@
 .home-catalog-bento {
   position: relative;
   z-index: 10;
+  min-height: 100svh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 2rem 1rem;
 }
 
