@@ -48,8 +48,9 @@ services:
       context: ./backendVD
       dockerfile: Dockerfile
     container_name: variedades_danni_api
-    # Override: usar db push con --url ya que prisma.config.ts solo define migrate.url
-    command: ["sh", "-c", "npx prisma db push --accept-data-loss --url \"$$DATABASE_URL\" && node dist/server.js"]
+    # Migraciones versionadas. En una BD existente creada con db push, ejecutar
+    # una vez: docker compose exec api npx prisma migrate resolve --applied 20260101000000_baseline
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
     environment:
       NODE_ENV: production
       PORT: 4000

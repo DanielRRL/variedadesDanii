@@ -73,7 +73,8 @@ COPY --from=builder /app/dist ./dist
 # Puerto que expone la aplicacion (informativo, no abre puertos realmente)
 EXPOSE 4000
 
-# Comando por defecto: sincroniza el schema de Prisma con la base de datos
-# usando db push y luego arranca el servidor Express compilado.
-# Se usa sh -c para que prisma db push lea DATABASE_URL del entorno.
-CMD ["sh", "-c", "npx prisma db push --accept-data-loss && node dist/server.js"]
+# Aplica migraciones versionadas y arranca el servidor compilado.
+# En produccion con una BD creada por db push, aplicar primero el baseline
+# con: npx prisma migrate resolve --applied 20260101000000_baseline
+# Ver docs/RAILWAY_MIGRATIONS.md.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
