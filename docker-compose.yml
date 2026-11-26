@@ -48,9 +48,7 @@ services:
       context: ./backendVD
       dockerfile: Dockerfile
     container_name: variedades_danni_api
-    # Migraciones versionadas. En una BD existente creada con db push, ejecutar
-    # una vez: docker compose exec api npx prisma migrate resolve --applied 20260101000000_baseline
-    command: ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+    # Migraciones versionadas + arranque (ver backendVD/docker-entrypoint.sh).
     environment:
       NODE_ENV: production
       PORT: 4000

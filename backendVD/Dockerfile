@@ -67,14 +67,14 @@ COPY tsconfig.json ./
 # Generar el cliente Prisma en la imagen de produccion
 RUN npx prisma generate
 
+# Copiar el entrypoint que aplica migraciones y arranca el servidor.
+COPY docker-entrypoint.sh ./
+RUN chmod +x docker-entrypoint.sh
+
 # Copiar el codigo compilado desde el builder stage
 COPY --from=builder /app/dist ./dist
 
 # Puerto que expone la aplicacion (informativo, no abre puertos realmente)
 EXPOSE 4000
 
-# Aplica migraciones versionadas y arranca el servidor compilado.
-# En produccion con una BD creada por db push, aplicar primero el baseline
-# con: npx prisma migrate resolve --applied 20260101000000_baseline
-# Ver docs/RAILWAY_MIGRATIONS.md.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["sh", "/app/docker-entrypoint.sh"]
