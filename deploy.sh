@@ -8,14 +8,24 @@ echo "→ Verificando Railway CLI..."
 railway version
 
 echo ""
-echo "→ Iniciando deploy..."
-railway up --file docker-compose.railway.yml --detach
+echo "→ Verificando plan de infraestructura..."
+railway config plan --detailed-exit-code || {
+  echo "El plan de IaC tiene cambios pendientes. Revisa railway config plan antes de desplegar."
+  exit 1
+}
 
 echo ""
-echo "→ Mostrando logs de la API (Ctrl+C para salir)..."
-sleep 5
-railway logs --service api
+echo "→ Desplegando backend..."
+railway redeploy --from-source --service variedadesDaniiBackendVD --yes
 
 echo ""
-echo "✓ Deploy completado"
-echo "  Revisa el dashboard: https://railway.app/dashboard"
+echo "→ Desplegando frontend..."
+railway redeploy --from-source --service variedadesDaniiFrontendVD --yes
+
+echo ""
+echo "→ Estado de deployments:"
+railway deployment list --service variedadesDaniiBackendVD --limit 1
+railway deployment list --service variedadesDaniiFrontendVD --limit 1
+
+echo ""
+echo "✓ Deploy solicitado"
