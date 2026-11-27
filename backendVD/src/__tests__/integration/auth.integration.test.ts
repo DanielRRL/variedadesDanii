@@ -380,4 +380,42 @@ describe("Auth Integration", () => {
       expect(resFound.body).not.toHaveProperty("userId");
     });
   });
+
+  describe("POST /api/auth/resend-verification", () => {
+    it("responde 200 para un usuario no verificado", async () => {
+      (prisma.user.findUnique as MockedFunction<any>).mockResolvedValue(UNVERIFIED_USER);
+      (prisma.emailVerification.count as MockedFunction<any>).mockResolvedValue(0);
+      (prisma.emailVerification.create as MockedFunction<any>).mockResolvedValue({
+        ...EMAIL_VERIFICATION_RECORD,
+        token: "hashed",
+      });
+
+      const res = await request(app)
+        .post("/api/auth/resend-verification")
+        .send({ email: UNVERIFIED_USER.email });
+
+      expect(res.status).toBe(200);
+      expect(prisma.emailVerification.create).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("POST /api/auth/reset-password", () => {
+    it("responde 404 con token inexistente", async () => {
+      const token = "ab".repeat(32);
+      (prisma.passwordReset.findUnique as MockedFunction<any>).mockResolvedValue(null);
+
+      const res = await request(app)
+        .post("/api/auth/reset-password")
+        .send({ token, newPassword: "NewPassword1#", confirmPassword: "NewPassword1#" });
+
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe("POST /api/auth/google", () => {
+    it("responde 400 sin idToken", async () => {
+      const res = await request(app).post("/api/auth/google").send({});
+      expect(res.status).toBe(400);
+    });
+  });
 });

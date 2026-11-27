@@ -45,6 +45,7 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
   let clientUserId = "";
   let posOrderId = "";
   let referredUserId = "";
+  let createdProductId = "";
 
   beforeAll(async () => {
     const [{ createApp }, database] = await Promise.all([
@@ -290,6 +291,7 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
       .send({ name: "Cream Test", productType: "CREAM", price: 20000, stockUnits: 5 });
     expect(createdProduct.status).toBe(201);
     const tempProductId = createdProduct.body.data.id;
+    createdProductId = tempProductId;
     expect(
       (await request(app).post(`/api/admin/products/${tempProductId}/stock`).set(auth).send({ quantity: 3 })).status,
     ).toBe(200);
@@ -483,4 +485,94 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     ).toBe(200);
   });
 
+
+  it("cubre endpoints restantes de catalogo, ordenes, canjes y reportes", async () => {
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    const clientAuth = { Authorization: `Bearer ${clientToken}` };
+
+    expect((await request(app).get("/api/products")).status).toBe(200);
+    expect((await request(app).get(`/api/products/${productId}`)).status).toBe(200);
+    expect((await request(app).get("/api/bottles")).status).toBe(200);
+
+    const family = await request(app)
+      .post("/api/essences/families")
+      .set(auth)
+      .send({ name: "Family Test" });
+    expect(family.status).toBe(201);
+    expect(
+      (await request(app).post("/api/essences/houses").set(auth).send({
+        name: "House Test", handle: `housetest${Date.now()}`,
+      })).status,
+    ).toBe(201);
+    const newEssence = await request(app)
+      .post("/api/essences")
+      .set(auth)
+      .send({ name: "Essence CRUD", olfactiveFamilyId: family.body.data.id });
+    expect(newEssence.status).toBe(201);
+    expect(
+      (await request(app).put(`/api/essences/${newEssence.body.data.id}`).set(auth).send({ name: "Essence CRUD 2" })).status,
+    ).toBe(200);
+    expect(
+      (await request(app).delete(`/api/essences/${newEssence.body.data.id}`).set(auth).send({ password: "Admin123#" })).status,
+    ).toBe(200);
+    expect(
+      (await request(app).delete(`/api/admin/products/${createdProductId}`).set(auth).send({ password: "Admin123#" })).status,
+    ).toBe(200);
+
+    expect((await request(app).get("/api/orders").set(auth)).status).toBe(200);
+    expect((await request(app).get("/api/orders/my-orders").set(clientAuth)).status).toBe(200);
+    expect((await request(app).get(`/api/orders/${orderId}`).set(clientAuth)).status).toBe(200);
+    expect((await request(app).get(`/api/orders/${orderId}/history`).set(clientAuth)).status).toBe(200);
+    expect((await request(app).get(`/api/orders/user/${clientUserId}`).set(auth)).status).toBe(200);
+
+    const bottleStock = await prisma.bottle.create({
+      data: { name: "Bottle Stock", type: "STANDARD", material: "Vidrio", capacityMl: 30, stockUnits: 10 },
+    });
+    expect(
+      (await request(app).post("/api/inventory/bottle/movement").set(auth).send({
+        bottleId: bottleStock.id, type: "OUT", quantity: 2, reason: "SALE",
+      })).status,
+    ).toBe(201);
+    expect(
+      (await request(app).post("/api/inventory/product/movement").set(auth).send({
+        productId, type: "OUT", quantity: 1, reason: "SALE",
+      })).status,
+    ).toBe(201);
+    expect(
+      (await request(app).post("/api/inventory/product/movement").set(auth).send({
+        productId, type: "IN", quantity: 1, reason: "RETURN",
+      })).status,
+    ).toBe(201);
+    expect((await request(app).get(`/api/inventory/bottle/${bottleStock.id}/stock`).set(auth)).status).toBe(200);
+    expect((await request(app).get(`/api/inventory/product/${productId}/stock`).set(auth)).status).toBe(200);
+
+    expect((await request(app).get("/api/redemptions/my").set(clientAuth)).status).toBe(200);
+    const pendingRedemptions = await request(app).get("/api/admin/redemptions").set(auth);
+    const redemption = pendingRedemptions.body.data.redemptions[0];
+    expect(
+      (await request(app).patch(`/api/admin/redemptions/${redemption.id}/deliver`).set(auth).send({ notes: "entregado" })).status,
+    ).toBe(200);
+    expect(
+      (await request(app).post("/api/grams/redeem").set(clientAuth).send({
+        gramsToRedeem: 1, essenceName: "Test",
+      })).status,
+    ).toBe(403);
+
+    const pendingOrder = await request(app)
+      .post("/api/orders")
+      .set(clientAuth)
+      .send({ items: [{ productId, quantity: 1 }], paymentMethod: "CASH" });
+    const pendingOrderId = pendingOrder.body.data.order.id;
+    expect(
+      (await request(app).post("/api/loyalty/redeem").set(clientAuth).send({
+        points: 1000, orderId: pendingOrderId,
+      })).status,
+    ).toBe(200);
+    expect((await request(app).get("/api/loyalty/transactions").set(clientAuth)).status).toBe(200);
+
+    expect((await request(app).get("/api/admin/reports/sales/pdf").set(auth).query({ from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 86400000).toISOString() })).status).toBe(200);
+    expect((await request(app).get("/api/admin/reports/inventory/csv").set(auth)).status).toBe(200);
+    expect((await request(app).get("/api/admin/reports/clients/csv").set(auth)).status).toBe(200);
+    expect((await request(app).post(`/api/admin/invoices/${orderId}/retry`).set(auth)).status).toBe(201);
+  });
 });
