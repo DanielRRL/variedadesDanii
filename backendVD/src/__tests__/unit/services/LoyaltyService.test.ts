@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { LoyaltyService, POINTS_PER_PESO, BOTTLE_RETURN_BONUS, PREFERRED_THRESHOLD, VIP_THRESHOLD } from "../../../application/services/LoyaltyService";
+import { LoyaltyService, POINTS_PER_PESO, PREFERRED_THRESHOLD, VIP_THRESHOLD } from "../../../application/services/LoyaltyService";
 import { LoyaltyAccount, LoyaltyLevel, LoyaltyTxType } from "../../../domain/entities/LoyaltyAccount";
 import type { ILoyaltyRepository } from "../../../domain/repositories/ILoyaltyRepository";
 import type { IUserRepository } from "../../../domain/repositories/IUserRepository";

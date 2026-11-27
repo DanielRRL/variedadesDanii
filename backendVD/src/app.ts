@@ -273,9 +273,9 @@ export function createApp(): express.Application {
   const adminService = new AdminService(adminRepo);
   const reportService = new ReportService();
   const loyaltyService = new LoyaltyService(loyaltyRepo, userRepo, emailService);
-  const referralService = new ReferralService(referralRepo, loyaltyService, userRepo);
+  const referralService = new ReferralService(referralRepo, userRepo, emailService);
   const pricingService = new PricingService(productRepo, essenceRepo);
-  const gramService = new GramService(gramRepo, essenceRedemptionRepo, emailService);
+  const gramService = new GramService(gramRepo, essenceRedemptionRepo);
   const gameTokenService = new GameTokenService(gameTokenRepo, gramService);
   const saleInvoiceService = new SaleInvoiceService(emailService, orderRepo);
 
@@ -283,6 +283,8 @@ export function createApp(): express.Application {
   const createOrderUseCase = new CreateOrderUseCase(
     pricingService,
     loyaltyService,
+    userRepo,
+    emailService,
   );
   const earnPointsAfterOrderUseCase = new EarnPointsAfterOrderUseCase(
     loyaltyService,
@@ -313,11 +315,11 @@ export function createApp(): express.Application {
   const paymentController = new PaymentController(paymentRepo, orderRepo, saleInvoiceService, gameTokenService);
   const adminController = new AdminController(adminService, reportService);
   const gramController = new GramController(gramService, gramRepo, essenceRedemptionRepo);
-  const gameTokenController = new GameTokenController(gameTokenService, gameTokenRepo);
-  const essenceRedemptionController = new EssenceRedemptionController(essenceRedemptionRepo, gramService);
+  const gameTokenController = new GameTokenController(gameTokenService);
+  const essenceRedemptionController = new EssenceRedemptionController(essenceRedemptionRepo);
   const loyaltyController = new LoyaltyController(loyaltyService, referralService);
   const saleInvoiceController = new SaleInvoiceController(saleInvoiceService, orderRepo);
-  const posController = new POSController(salesService, orderRepo);
+  const posController = new POSController(salesService);
   const favoriteController = new FavoriteController();
 
   // ---------------------------------------------------------------------------

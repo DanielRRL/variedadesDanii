@@ -150,7 +150,7 @@ export class GameTokenService {
       throw AppError.forbidden("Esta ficha no te pertenece.");
     }
     if (token.status !== GameTokenStatus.PENDING) {
-      throw AppError.badRequest("Esta ficha ya fue usada o expiro.");
+      throw AppError.conflict("Esta ficha ya fue usada o expiro.");
     }
     if (token.isExpired()) {
       await this.gameTokenRepo.markExpired(tokenId);

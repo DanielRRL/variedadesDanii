@@ -38,9 +38,6 @@ export const POINTS_PER_PESO = 1;
 /** Bonus de puntos por ser la primera compra entregada del cliente. */
 export const FIRST_PURCHASE_BONUS = 500;
 
-/** Bonus de puntos por cada devolucion de frasco procesada. */
-export const BOTTLE_RETURN_BONUS = 200;
-
 /** Valor en COP de un punto al canjearlo. 1 punto = $0,01 (1% cashback). */
 export const POINT_VALUE_COP = 0.01;
 
@@ -131,7 +128,6 @@ export class LoyaltyService {
     const account = await this.getOrCreateAccount(userId);
 
     // Actualizar saldo de puntos y registrar transaccion atomicamente via repo
-    const newPoints = account.points + data.points;
     await this.loyaltyRepo.earnPointsAtomically(account.id!, data.points, {
       type: LoyaltyTxType.EARN,
       reason: data.reason,

@@ -31,3 +31,7 @@ coverage/
 # OS
 .DS_Store
 Thumbs.db
+
+# Archivos subidos en desarrollo/tests
+uploads/*
+!uploads/.gitkeep

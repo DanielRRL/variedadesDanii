@@ -6,17 +6,13 @@
 
 import { Request, Response, NextFunction } from "express";
 import { SalesService } from "../../application/services/SalesService";
-import { IOrderRepository } from "../../domain/repositories/IOrderRepository";
 import { AppError } from "../../utils/AppError";
 import { param } from "../../utils/param";
 import prisma from "../../config/database";
 import { SALE_STATUSES } from "../../config/orderStatuses";
 
 export class POSController {
-  constructor(
-    private readonly salesService: SalesService,
-    private readonly orderRepo: IOrderRepository,
-  ) {}
+  constructor(private readonly salesService: SalesService) {}
 
   /** POST /api/pos/sales — Registra una venta presencial. */
   createSale = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

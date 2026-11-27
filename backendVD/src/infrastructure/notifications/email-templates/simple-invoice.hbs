@@ -123,6 +123,12 @@
                   <td style="font-size:13px;color:#D81B60;padding:4px 8px;text-align:right;font-weight:600;">-${{discount}}</td>
                 </tr>
                 {{/if}}
+                {{#if deliveryFee}}
+                <tr>
+                  <td style="font-size:13px;color:#555;padding:4px 8px;text-align:right;">Domicilio:</td>
+                  <td style="font-size:13px;color:#333;padding:4px 8px;text-align:right;font-weight:600;">${{deliveryFee}}</td>
+                </tr>
+                {{/if}}
                 <tr>
                   <td style="font-size:18px;color:#333;padding:12px 8px 4px;text-align:right;font-weight:700;border-top:2px solid #D81B60;">TOTAL:</td>
                   <td style="font-size:18px;color:#D81B60;padding:12px 8px 4px;text-align:right;font-weight:700;border-top:2px solid #D81B60;">${{total}}</td>

@@ -16,7 +16,6 @@
 
 // prisma - Instancia singleton del cliente de base de datos.
 import prisma from "../../config/database";
-import { OrderStatus } from "@prisma/client";
 
 // createObjectCsvStringifier - Construye CSV como string en memoria (sin escibir a disco).
 import { createObjectCsvStringifier } from "csv-writer";

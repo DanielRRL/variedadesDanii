@@ -15,7 +15,6 @@ import { IGramRepository } from "../../domain/repositories/IGramRepository";
 import { IEssenceRedemptionRepository } from "../../domain/repositories/IEssenceRedemptionRepository";
 
 // IEmailService - Para enviar correo al habilitar canje.
-import { IEmailService } from "./IEmailService";
 
 // Entidades de dominio.
 import { GramAccount, GramSourceType } from "../../domain/entities/GramAccount";
@@ -38,9 +37,6 @@ import prisma from "../../config/database";
 /** Gramos otorgados por cada producto vendible comprado (LOTION/CREAM/SHAMPOO/MAKEUP/SPLASH). */
 export const GRAMS_PER_PURCHASE = 1;
 
-/** Gramos bonus al canjear 1 oz o mas de esencia. */
-export const GRAMS_FOR_ESSENCE_OZ_BONUS = 1;
-
 /** Conversion: 13 gramos = 1 onza de esencia. */
 export const GRAMS_PER_OZ = 13;
 
@@ -49,9 +45,6 @@ export const MAX_GRAMS = 13;
 
 /** Compras entregadas minimas para desbloquear el canje de gramos. */
 export const MIN_PURCHASES_TO_REDEEM = 5;
-
-/** Descuento de referido solo en productos vendibles (no esencias). */
-export const REFERRAL_DISCOUNT_PCT = 5;
 
 export class GramService {
   /**
@@ -63,7 +56,6 @@ export class GramService {
   constructor(
     private readonly gramRepo: IGramRepository,
     private readonly essenceRedemptionRepo: IEssenceRedemptionRepository,
-    private readonly emailService: IEmailService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────

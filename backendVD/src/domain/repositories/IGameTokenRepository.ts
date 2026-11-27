@@ -4,7 +4,7 @@
  * La logica de probabilidades y emision vive en GameTokenService.
  */
 
-import { GameToken, GameTokenStatus, GameType } from "../entities/GameToken";
+import { GameToken, GameType } from "../entities/GameToken";
 
 /**
  * Interfaz que deben implementar todos los repositorios de fichas de juego.

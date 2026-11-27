@@ -11,7 +11,6 @@ import { Request, Response, NextFunction } from "express";
 import { GameTokenService } from "../../application/services/GameTokenService";
 
 // IGameTokenRepository - Para consultar fichas usadas del usuario.
-import { IGameTokenRepository } from "../../domain/repositories/IGameTokenRepository";
 
 // GameType - Enum de tipos de juego.
 import { GameType } from "../../domain/entities/GameToken";
@@ -29,7 +28,6 @@ export class GameTokenController {
    */
   constructor(
     private readonly gameTokenService: GameTokenService,
-    private readonly gameTokenRepo: IGameTokenRepository,
   ) {}
 
   /**

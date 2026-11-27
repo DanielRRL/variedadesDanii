@@ -125,7 +125,6 @@ vi.mock("../../infrastructure/notifications/EmailService", () => ({
     sendLoyaltyLevelUp     = vi.fn().mockResolvedValue(undefined);
     sendOrderStatusUpdate  = vi.fn().mockResolvedValue(undefined);
     sendReferralReward     = vi.fn().mockResolvedValue(undefined);
-    sendLowStockAlert      = vi.fn().mockResolvedValue(undefined);
     sendSaleInvoice        = vi.fn().mockResolvedValue(undefined);
   },
 }));

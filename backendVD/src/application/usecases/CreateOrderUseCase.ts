@@ -11,6 +11,8 @@ import {
   PricingService,
 } from "../services/PricingService";
 import { AppError } from "../../utils/AppError";
+import { IUserRepository } from "../../domain/repositories/IUserRepository";
+import { IEmailService } from "../services/IEmailService";
 import logger from "../../utils/logger";
 import prisma from "../../config/database";
 import { getEssenceMlFromProductMl } from "../../config/pricing";
@@ -31,6 +33,8 @@ export class CreateOrderUseCase {
   constructor(
     private readonly pricingService: PricingService,
     private readonly loyaltyService: LoyaltyService,
+    private readonly userRepo: IUserRepository,
+    private readonly emailService: IEmailService,
   ) {}
 
   async execute(input: CreateOrderInput): Promise<any> {
@@ -257,6 +261,29 @@ export class CreateOrderUseCase {
       total: quote.total,
       paymentMethod: input.paymentMethod,
     });
+
+    void (async () => {
+      try {
+        const user = await this.userRepo.findById(input.userId);
+        if (user?.email) {
+          await this.emailService.sendOrderConfirmation(user.email, {
+            orderNumber,
+            items: prepared.map((item) => ({
+              name: item.itemName,
+              qty: item.quantity,
+              price: item.unitPrice,
+            })),
+            total: quote.total,
+            discounts: quote.discount,
+          });
+        }
+      } catch (error) {
+        logger.warn("Order confirmation email failed", {
+          orderId: order.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })();
 
     return { order, quote };
   }

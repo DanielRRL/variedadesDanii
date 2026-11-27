@@ -11,10 +11,8 @@ import { Request, Response, NextFunction } from "express";
 import { IEssenceRedemptionRepository } from "../../domain/repositories/IEssenceRedemptionRepository";
 
 // GramService - Para devolver gramos al cancelar un canje.
-import { GramService } from "../../application/services/GramService";
 
 // GramSourceType - Tipo de origen para la devolucion de gramos.
-import { GramSourceType } from "../../domain/entities/GramAccount";
 
 // AppError - Errores HTTP personalizados.
 import { AppError } from "../../utils/AppError";
@@ -32,7 +30,6 @@ export class EssenceRedemptionController {
    */
   constructor(
     private readonly essenceRedemptionRepo: IEssenceRedemptionRepository,
-    private readonly gramService: GramService,
   ) {}
 
   /**

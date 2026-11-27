@@ -10,12 +10,13 @@ import crypto from "crypto";
 
 // IReferralRepository - Contrato de persistencia para codigos y usos.
 import { IReferralRepository } from "../../domain/repositories/IReferralRepository";
+import { IUserRepository } from "../../domain/repositories/IUserRepository";
+import { IEmailService } from "./IEmailService";
 
 // IUserRepository - Para buscar datos del usuario (nombre, email).
-import { IUserRepository } from "../../domain/repositories/IUserRepository";
 
 // LoyaltyService - Para acreditar puntos a ambas partes del referido.
-import { LoyaltyService, REFERRAL_BONUS } from "./LoyaltyService";
+import { REFERRAL_BONUS } from "./LoyaltyService";
 
 // ReferralCode - Entidad de dominio del codigo de referido.
 import { ReferralCode } from "../../domain/entities/ReferralCode";
@@ -54,8 +55,8 @@ export class ReferralService {
    */
   constructor(
     private readonly referralRepo: IReferralRepository,
-    private readonly loyaltyService: LoyaltyService,
     private readonly userRepo: IUserRepository,
+    private readonly emailService: IEmailService,
   ) {}
 
   /**
@@ -199,6 +200,25 @@ export class ReferralService {
       referrerId:  referralCode.userId,
       pointsEach:  REFERRAL_BONUS_BOTH_PARTIES,
     });
+
+    try {
+      const [referrer, friend] = await Promise.all([
+        this.userRepo.findById(referralCode.userId),
+        this.userRepo.findById(newUserId),
+      ]);
+      if (referrer?.email) {
+        await this.emailService.sendReferralReward(referrer.email, {
+          clientName: referrer.name,
+          points: REFERRAL_BONUS_BOTH_PARTIES,
+          friendName: friend?.name ?? "Tu amigo",
+        });
+      }
+    } catch (error) {
+      logger.warn("Referral reward email failed", {
+        referrerId: referralCode.userId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

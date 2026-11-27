@@ -64,7 +64,6 @@ const templateCache = new Map<string, HandlebarsTemplateDelegate>();
 export class EmailService implements IEmailService {
   private readonly transporter: Transporter;
   private readonly from: string;
-  private readonly baseUrl: string;
   private readonly frontendUrl: string;
 
   constructor() {
@@ -76,7 +75,6 @@ export class EmailService implements IEmailService {
     const fromName = env.email.fromName;
 
     this.from    = `"${fromName}" <${fromAddr}>`;
-    this.baseUrl = `http://localhost:${env.port}`;
 
     // URL del frontend para enlaces de verificacion y reset de contrasena
     this.frontendUrl = env.frontendUrl.replace(/\/$/, "");
@@ -305,20 +303,4 @@ export class EmailService implements IEmailService {
     });
   }
 
-  /** Alerta al administrador sobre stock critico de una esencia. */
-  async sendLowStockAlert(
-    to: string,
-    data: {
-      essenceName: string;
-      currentGrams: number;
-      minGrams: number;
-    }
-  ): Promise<void> {
-    const html = this.renderTemplate("low-stock-alert", data);
-    await this.sendMail({
-      to,
-      subject: `[ALERTA] Stock bajo – ${data.essenceName} | Variedades DANII`,
-      html,
-    });
-  }
 }

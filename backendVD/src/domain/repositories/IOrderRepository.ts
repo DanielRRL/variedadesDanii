@@ -7,7 +7,6 @@
  */
 
 // Order - Entidad de dominio (importada para referencia de tipos).
-import { Order } from "../entities/Order";
 
 /**
  * Datos necesarios para crear un pedido nuevo.

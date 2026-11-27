@@ -104,18 +104,6 @@ export interface IEmailService {
   ): Promise<void>;
 
   /**
-   * Alerta al administrador cuando el stock cae por debajo del minimo.
-   */
-  sendLowStockAlert(
-    to: string,
-    data: {
-      essenceName: string;
-      currentGrams: number;
-      minGrams: number;
-    }
-  ): Promise<void>;
-
-  /**
    * Envia la factura propia de la venta, con el PDF adjunto.
    * @param to      - Correo del cliente.
    * @param invoice - Datos completos de la factura.

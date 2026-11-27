@@ -14,7 +14,6 @@ import { IGameTokenRepository } from "../../domain/repositories/IGameTokenReposi
 import { GameToken, GameTokenStatus, GameType } from "../../domain/entities/GameToken";
 
 // AppError - Envuelve errores de Prisma en respuestas HTTP controladas.
-import { AppError } from "../../utils/AppError";
 
 /** Mapea un registro de Prisma a la entidad de dominio GameToken. */
 function mapToken(r: any): GameToken {
