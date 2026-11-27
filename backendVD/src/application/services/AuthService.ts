@@ -97,6 +97,10 @@ export class AuthService {
    * @throws AppError 409 si el email o telefono ya estan registrados.
    */
   async register(data: RegisterDTO): Promise<AuthResponse> {
+    if (Buffer.byteLength(data.password, "utf8") > 72) {
+      throw AppError.badRequest("Password exceeds the maximum allowed length.");
+    }
+
     // Verificar unicidad de email
     const existingEmail = await this.userRepo.findByEmail(data.email);
     if (existingEmail) {
@@ -290,9 +294,8 @@ export class AuthService {
       );
     }
 
-    // Limpiar tokens anteriores del usuario
-    await this.emailVerificationRepo.deleteByUserId(user.id!);
-
+    // No se borran los tokens anteriores: el conteo reciente debe poder
+    // limitar el reenvio. Los tokens viejos expiran solos en 24h.
     // Crear un nuevo token con expiracion de 24 horas
     const newToken = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -384,6 +387,9 @@ export class AuthService {
         400
       );
     }
+    if (Buffer.byteLength(newPassword, "utf8") > 72) {
+      throw new AppError("Password exceeds the maximum allowed length.", 400);
+    }
 
     // Hashear la nueva contrasena con 12 rondas de salt
     const hashedPassword = await bcrypt.hash(newPassword, 12);
@@ -431,6 +437,9 @@ export class AuthService {
 
     if (!payload || !payload.email) {
       throw AppError.unauthorized("Google token does not contain email");
+    }
+    if (payload.email_verified === false) {
+      throw AppError.unauthorized("Google email is not verified");
     }
 
     const { email, name, sub: googleId } = payload;

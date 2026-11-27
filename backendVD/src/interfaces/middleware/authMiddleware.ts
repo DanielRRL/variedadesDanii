@@ -44,25 +44,33 @@ export const authMiddleware = async (
 
     // Extraer y verificar token
     const token = authHeader.split(" ")[1];
-    const decoded = jwt.verify(token, env.jwt.secret) as JwtPayload;
+    const decoded = jwt.verify(token, env.jwt.secret, {
+      algorithms: ["HS256"],
+    }) as JwtPayload;
 
-    // Verificar que el usuario aun existe en la BD.
-    // Si la BD fue recreada o el usuario fue eliminado, el JWT
-    // puede ser valido pero el userId ya no existe, causando FK
-    // violations en ordenes, gramos, lealtad, etc.
-    const userExists = await prisma.user.findUnique({
+    // Verificar estado actual en BD: existencia, cuenta activa, correo
+    // verificado y rol vigente. No se confia en el rol del token.
+    const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true },
+      select: { id: true, active: true, emailVerified: true, role: true },
     });
-    if (!userExists) {
+    if (!user) {
       throw AppError.unauthorized(
         "Sesión inválida. Cierra sesión y vuelve a iniciar."
       );
     }
+    if (!user.active) {
+      throw AppError.unauthorized("Account is deactivated");
+    }
+    if (!user.emailVerified) {
+      throw AppError.forbidden(
+        "Please verify your email before accessing this resource."
+      );
+    }
 
-    // Adjuntar datos del usuario al request
-    req.userId = decoded.userId;
-    req.userRole = decoded.role as "ADMIN" | "CLIENT" | "SELLER" | "DELIVERY";
+    // Adjuntar datos vigentes del usuario al request
+    req.userId = user.id;
+    req.userRole = user.role;
 
     next();
   } catch (error) {

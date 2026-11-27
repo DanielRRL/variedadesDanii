@@ -16,19 +16,28 @@ import jwt from "jsonwebtoken";
 
 // env - Para obtener el JWT secret.
 import { env } from "../../config/env";
+import prisma from "../../config/database";
 
-export const optionalAuth = (
+export const optionalAuth = async (
   req: Request,
   _res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const header = req.headers.authorization;
   if (header && header.startsWith("Bearer ")) {
     try {
       const token = header.slice(7);
-      const payload = jwt.verify(token, env.jwt.secret) as { userId: string; role: string };
-      req.userId = payload.userId;
-      req.userRole = payload.role as "ADMIN" | "CLIENT" | "SELLER" | "DELIVERY";
+      const payload = jwt.verify(token, env.jwt.secret, {
+        algorithms: ["HS256"],
+      }) as { userId: string; role: string };
+      const user = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, active: true, emailVerified: true, role: true },
+      });
+      if (user?.active && user.emailVerified) {
+        req.userId = user.id;
+        req.userRole = user.role;
+      }
     } catch {
       // Token invalido: se ignora, sigue como anonimo
     }

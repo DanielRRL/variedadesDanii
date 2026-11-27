@@ -37,6 +37,37 @@ export const errorHandler = (
     return;
   }
 
+  // JSON malformado enviado por el cliente.
+  if (err instanceof SyntaxError && "body" in err) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid JSON body",
+      requestId,
+    });
+    return;
+  }
+
+  // Errores conocidos de Prisma.
+  const prismaCode = (err as { code?: string }).code;
+  if (prismaCode) {
+    const statusByCode: Record<string, number> = {
+      P2002: 409,
+      P2003: 409,
+      P2025: 404,
+    };
+    const status = statusByCode[prismaCode];
+    if (status) {
+      const message =
+        prismaCode === "P2002"
+          ? "A record with the same unique value already exists"
+          : prismaCode === "P2025"
+            ? "Resource not found"
+            : "The operation conflicts with related data";
+      res.status(status).json({ success: false, message, requestId });
+      return;
+    }
+  }
+
   // Error inesperado: loguear y responder 500
   logger.error("Unhandled error:", { requestId, error: err });
 

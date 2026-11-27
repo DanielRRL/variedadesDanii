@@ -160,6 +160,8 @@ import { createUploadRoutes } from "./interfaces/routes/uploadRoutes";
  */
 export function createApp(): express.Application {
   const app = express();
+  // Detras de Railway/nginx, usar la IP real del cliente para rate-limit.
+  app.set("trust proxy", env.nodeEnv === "production" ? 1 : false);
 
   // ---------------------------------------------------------------------------
   // Middlewares Globales
@@ -184,6 +186,8 @@ export function createApp(): express.Application {
         preload: true,
       } : false,
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+      // El frontend vive en otro origen y carga imagenes desde /uploads.
+      crossOriginResourcePolicy: { policy: "cross-origin" },
     })
   );
 
@@ -213,6 +217,11 @@ export function createApp(): express.Application {
 
   // Servir archivos estaticos (imagenes subidas via /api/admin/upload)
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+  // Health check: responde antes del rate-limit para no consumir cuota.
+  app.get("/api/health", (_req, res) => {
+    res.json({ success: true, message: "Variedades Danni API is running" });
+  });
 
   // Rate limiting: protege /api de abuso (limite configurable en .env)
   const limiter = rateLimit({
@@ -307,11 +316,6 @@ export function createApp(): express.Application {
   // ---------------------------------------------------------------------------
   // Rutas de la API
   // ---------------------------------------------------------------------------
-
-  // Health check: verifica que la API este activa
-  app.get("/api/health", (_req, res) => {
-    res.json({ success: true, message: "Variedades Danni API is running" });
-  });
 
   // Montar cada modulo de rutas en su prefijo
   app.use("/api/auth", createAuthRoutes(authController));

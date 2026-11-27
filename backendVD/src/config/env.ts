@@ -27,6 +27,7 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   RATE_LIMIT_WINDOW_MS: numericString(900000),
   RATE_LIMIT_MAX: numericString(100),
+  LOG_TO_FILES: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 
   // Datos del negocio para la factura propia
   BUSINESS_NIT: z.string().default(""),
@@ -89,6 +90,8 @@ export const env = {
     windowMs: v.RATE_LIMIT_WINDOW_MS,
     max: v.RATE_LIMIT_MAX,
   },
+
+  logToFiles: v.LOG_TO_FILES,
 
   email: {
     host: v.EMAIL_HOST,

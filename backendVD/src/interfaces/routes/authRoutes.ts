@@ -31,9 +31,32 @@ const loginLimiter = rateLimit({
   message: { success: false, message: "Demasiados intentos de login. Intenta de nuevo en 15 minutos." },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => {
-    return req.ip ?? req.socket.remoteAddress ?? "unknown";
-  },
+  keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? "").toLowerCase()}`,
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { success: false, message: "Demasiados registros. Intenta de nuevo mas tarde." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const emailActionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  message: { success: false, message: "Demasiadas solicitudes. Intenta de nuevo mas tarde." },
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? "").toLowerCase()}`,
+});
+
+const googleLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { success: false, message: "Demasiados intentos. Intenta de nuevo mas tarde." },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
 /**
@@ -52,6 +75,7 @@ export const createAuthRoutes = (authController: AuthController): Router => {
   // POST /register - Cadena: validar campos -> revisar errores -> registrar
   router.post(
     "/register",
+    registerLimiter,
     registerValidator,
     validate,
     authController.register
@@ -71,6 +95,7 @@ export const createAuthRoutes = (authController: AuthController): Router => {
   // POST /resend-verification - Reenvía el correo de verificacion
   router.post(
     "/resend-verification",
+    emailActionLimiter,
     emailValidator,
     validate,
     authController.resendVerification
@@ -79,6 +104,7 @@ export const createAuthRoutes = (authController: AuthController): Router => {
   // POST /forgot-password - Inicia el flujo de recuperacion de contrasena
   router.post(
     "/forgot-password",
+    emailActionLimiter,
     emailValidator,
     validate,
     authController.forgotPassword
@@ -93,7 +119,7 @@ export const createAuthRoutes = (authController: AuthController): Router => {
   );
 
   // POST /google - Login/registro con Google Sign-In (no requiere validadores)
-  router.post("/google", authController.googleLogin);
+  router.post("/google", googleLimiter, authController.googleLogin);
 
   return router;
 };

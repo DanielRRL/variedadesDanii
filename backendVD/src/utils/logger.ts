@@ -34,32 +34,36 @@ const logger = winston.createLogger({
   defaultMeta: { service: "variedades-danni" },
 
   transports: [
-    // Archivo con rotacion diaria solo para errores (14 dias de retencion).
+    // Consola siempre: Railway/Docker recolectan stdout.
+    new winston.transports.Console({
+      format:
+        env.nodeEnv === "development"
+          ? winston.format.combine(
+              winston.format.colorize(),
+              winston.format.simple()
+            )
+          : winston.format.json(),
+    }),
+  ],
+});
+
+// Archivos opcionales para desarrollo local o entornos con volumen persistente.
+if (env.logToFiles) {
+  logger.add(
     new DailyRotateFile({
       filename: `${logDir}/error-%DATE%.log`,
       datePattern: "YYYY-MM-DD",
       level: "error",
       maxFiles: "14d",
       maxSize: "20m",
-    }),
-    // Archivo con rotacion diaria para todos los niveles (14 dias).
+    })
+  );
+  logger.add(
     new DailyRotateFile({
       filename: `${logDir}/combined-%DATE%.log`,
       datePattern: "YYYY-MM-DD",
       maxFiles: "14d",
       maxSize: "20m",
-    }),
-  ],
-});
-
-// En desarrollo y en Docker/containerizados: salida a consola.
-if (env.nodeEnv === "development" || env.nodeEnv !== "production") {
-  logger.add(
-    new winston.transports.Console({
-      format: winston.format.combine(
-        winston.format.colorize(),
-        winston.format.simple()
-      ),
     })
   );
 }

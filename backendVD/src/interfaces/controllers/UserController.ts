@@ -12,6 +12,7 @@ import { Request, Response, NextFunction } from "express";
 
 // IUserRepository - Repositorio de usuarios (inyectado).
 import { IUserRepository } from "../../domain/repositories/IUserRepository";
+import { UserRole } from "../../domain/entities/User";
 
 // AppError - Para lanzar 404 si el usuario no existe.
 import { AppError } from "../../utils/AppError";
@@ -152,7 +153,7 @@ export class UserController {
     }
   };
 
-  /** PUT /users/:id - Actualiza datos de un usuario. Solo el dueno o ADMIN. */
+  /** PUT /users/:id - Actualiza solo campos permitidos. */
   update = async (
     req: Request,
     res: Response,
@@ -162,20 +163,47 @@ export class UserController {
       const targetId = param(req, "id");
       this.assertOwnershipOrAdmin(req, targetId);
 
-      // Solo ADMIN puede cambiar role, active o emailVerified
       const requesterRole = req.userRole as string;
-      if (requesterRole !== "ADMIN") {
-        delete req.body.role;
-        delete req.body.active;
-        delete req.body.emailVerified;
-        delete req.body.password;
-      } else {
-        // Even for ADMIN, whitelist allowed fields
-        delete req.body.passwordHash;
-        delete req.body.email;  // prevent email change (breaks auth)
+      const data: {
+        name?: string;
+        phone?: string;
+        role?: UserRole;
+        active?: boolean;
+        emailVerified?: boolean;
+      } = {};
+
+      if (typeof req.body.name === "string") data.name = req.body.name.trim();
+      if (typeof req.body.phone === "string") data.phone = req.body.phone.trim();
+
+      if (requesterRole === "ADMIN") {
+        const roles = ["ADMIN", "CLIENT", "SELLER", "DELIVERY"];
+        if (typeof req.body.role === "string") {
+          if (!roles.includes(req.body.role)) {
+            throw AppError.badRequest("Invalid role");
+          }
+          data.role = req.body.role as UserRole;
+        }
+        if (typeof req.body.active === "boolean") data.active = req.body.active;
+        if (typeof req.body.emailVerified === "boolean") {
+          data.emailVerified = req.body.emailVerified;
+        }
       }
 
-      const user = await this.userRepo.update(targetId, req.body);
+      if (data.name !== undefined && data.name.length < 2) {
+        throw AppError.badRequest("Name must be at least 2 characters");
+      }
+      if (data.phone !== undefined && !/^\+?\d{7,15}$/.test(data.phone)) {
+        throw AppError.badRequest("Invalid phone number format");
+      }
+
+      const user =
+        Object.keys(data).length > 0
+          ? await this.userRepo.update(targetId, data)
+          : await this.userRepo.findById(targetId);
+      if (!user) {
+        throw AppError.notFound("User not found");
+      }
+
       res.json({
         success: true,
         data: {
