@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import '../css/HomePage.css';
-import { getProducts, getMyGramAccount } from '../services/api';
+import { getProducts, getEssences, getMyGramAccount } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
@@ -30,7 +30,7 @@ import {
   CatalogBentoSection,
   LoyaltySection,
 } from '../components/home';
-import type { Product, GramAccount } from '../types';
+import type { Product, Essence, GramAccount } from '../types';
 
 const CATEGORY_ORDER = ['LOTION_MUJER', 'LOTION_HOMBRE', 'CREAM', 'SHAMPOO', 'MAKEUP', 'SPLASH', 'ACCESSORY'];
 
@@ -66,6 +66,20 @@ export default function HomePage() {
   const allProducts = useMemo(() => {
     return parseProducts(productsData?.data ?? productsData).filter((p: Product) => p.active);
   }, [productsData]);
+
+  const { data: essencesData } = useQuery({
+    queryKey: queryKeys.essences,
+    queryFn: () => getEssences({ limit: 200 }),
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const essenceCount = useMemo(() => {
+    const body = essencesData?.data ?? essencesData;
+    const raw = Array.isArray(body) ? body : (body?.essences ?? []);
+    return Array.isArray(raw)
+      ? raw.filter((e: Essence) => e.active !== false).length
+      : 0;
+  }, [essencesData]);
 
   const productsByType = useMemo(() => {
     const map: Record<string, Product[]> = {};
@@ -116,6 +130,7 @@ export default function HomePage() {
 
       <CatalogBentoSection
         productsByType={productsByType}
+        essenceCount={essenceCount}
         isLoading={productsLoading}
         isError={productsError}
         onRetry={retryProducts}

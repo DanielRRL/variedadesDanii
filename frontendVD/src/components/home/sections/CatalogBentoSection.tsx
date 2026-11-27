@@ -122,12 +122,19 @@ const BentoCard = memo(function BentoCard({ config, count, products }: BentoCard
 
 interface CatalogBentoSectionProps {
   productsByType: Record<string, Product[]>;
+  essenceCount: number;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
 }
 
-export function CatalogBentoSection({ productsByType, isLoading, isError, onRetry }: CatalogBentoSectionProps) {
+export function CatalogBentoSection({
+  productsByType,
+  essenceCount,
+  isLoading,
+  isError,
+  onRetry,
+}: CatalogBentoSectionProps) {
   const visibleCategories = useMemo(
     () => CATEGORIES.filter((c) => {
       if (c.key === 'ESSENCES') return true;
@@ -173,7 +180,7 @@ export function CatalogBentoSection({ productsByType, isLoading, isError, onRetr
                   <BentoCard
                     key={config.key}
                     config={config}
-                    count={0}
+                    count={essenceCount}
                     products={productsByType['LOTION_MUJER'] ?? []}
                   />
                 );
