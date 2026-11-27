@@ -77,8 +77,15 @@ export class SaleInvoiceController {
         requestedStatus && orderStatuses.includes(requestedStatus)
           ? requestedStatus
           : undefined;
+      const emailed =
+        requestedStatus === "DRAFT"
+          ? false
+          : requestedStatus === "SENT"
+            ? true
+            : undefined;
       const { data, total } = await this.orderRepo.findInvoices({
         status,
+        emailed,
         page,
         limit,
       });

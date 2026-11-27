@@ -45,6 +45,16 @@ export class PrismaOrderRepository implements IOrderRepository {
     if (filters.status) {
       where.status = filters.status;
     }
+    if (filters.search) {
+      const search = filters.search.trim();
+      where.OR = [
+        { orderNumber: { contains: search, mode: "insensitive" } },
+        { walkInClient: { contains: search, mode: "insensitive" } },
+        { user: { name: { contains: search, mode: "insensitive" } } },
+        { user: { email: { contains: search, mode: "insensitive" } } },
+        { user: { phone: { contains: search } } },
+      ];
+    }
     if (filters.from || filters.to) {
       where.createdAt = {};
       if (filters.from) where.createdAt.gte = new Date(filters.from);
@@ -252,6 +262,7 @@ export class PrismaOrderRepository implements IOrderRepository {
   /** Lista ordenes con factura emitida para el panel administrativo. */
   async findInvoices(filters: {
     status?: string;
+    emailed?: boolean;
     page?: number;
     limit?: number;
   }): Promise<{ data: any[]; total: number }> {
@@ -260,6 +271,11 @@ export class PrismaOrderRepository implements IOrderRepository {
     const where: any = { invoiceNumber: { not: null } };
     if (filters.status) {
       where.status = filters.status;
+    }
+    if (filters.emailed === true) {
+      where.invoiceEmailedAt = { not: null };
+    } else if (filters.emailed === false) {
+      where.invoiceEmailedAt = null;
     }
 
     const [data, total] = await Promise.all([

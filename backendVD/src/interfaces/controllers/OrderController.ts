@@ -150,16 +150,36 @@ export class OrderController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const { channel, status, from, to, page, limit } = req.query as Record<string, string | undefined>;
+      const { channel, status, search, from, to, page, limit } =
+        req.query as Record<string, string | undefined>;
+      const pageNum = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
+      const limitNum = Math.min(
+        100,
+        Math.max(1, Number.parseInt(limit ?? "50", 10) || 50),
+      );
+      const statuses = [
+        "PENDING",
+        "PAID",
+        "PREPARING",
+        "READY",
+        "SHIPPED",
+        "DELIVERED",
+        "CANCELLED",
+      ];
       const { data, total } = await this.orderRepo.findAllFiltered({
-        channel,
-        status,
+        channel:
+          channel === "ECOMMERCE" || channel === "IN_STORE" ? channel : undefined,
+        status: status && statuses.includes(status) ? status : undefined,
+        search,
         from,
         to,
-        page: page ? parseInt(page, 10) : undefined,
-        limit: limit ? parseInt(limit, 10) : undefined,
+        page: pageNum,
+        limit: limitNum,
       });
-      res.json({ success: true, data, meta: { total, page: page ? parseInt(page, 10) : 1, limit: limit ? parseInt(limit, 10) : 50 } });
+      res.json({
+        success: true,
+        data: { orders: data, total, page: pageNum, limit: limitNum },
+      });
     } catch (error) {
       next(error);
     }
@@ -432,20 +452,21 @@ export class OrderController {
         logger.info("Order paid", { orderId, orderNumber: currentOrder.orderNumber });
       }
 
-      // 5d. Email: notificar al cliente del nuevo estado del pedido.
-      // Falla silenciosamente para no bloquear la respuesta al operador.
-      try {
-        await this.emailService.sendOrderStatusUpdate(currentOrder.user.email, {
-          orderNumber: currentOrder.orderNumber ?? currentOrder.id.slice(0, 8).toUpperCase(),
+      // 5d. Email: notificar al cliente sin bloquear la respuesta al operador.
+      void this.emailService
+        .sendOrderStatusUpdate(currentOrder.user.email, {
+          orderNumber:
+            currentOrder.orderNumber ??
+            currentOrder.id.slice(0, 8).toUpperCase(),
           newStatus,
           clientName: currentOrder.user.name,
+        })
+        .catch((emailErr) => {
+          logger.warn("Failed to send order status update email", {
+            orderId,
+            error: emailErr,
+          });
         });
-      } catch (emailErr) {
-        logger.warn("Failed to send order status update email", {
-          orderId,
-          error: emailErr,
-        });
-      }
 
       res.json({ success: true, data: updatedOrder });
     } catch (error) {

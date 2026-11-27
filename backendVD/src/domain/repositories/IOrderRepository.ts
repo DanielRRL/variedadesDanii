@@ -43,6 +43,7 @@ export interface CreateOrderData {
 export interface OrderFilter {
   channel?: string;
   status?: string;
+  search?: string;
   from?: string;   // ISO date
   to?: string;     // ISO date
   page?: number;
@@ -87,6 +88,7 @@ export interface IOrderRepository {
   /** Lista ordenes con factura emitida, paginadas para el panel admin. */
   findInvoices(filters: {
     status?: string;
+    emailed?: boolean;
     page?: number;
     limit?: number;
   }): Promise<{ data: any[]; total: number }>;
