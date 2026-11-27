@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search, Scale, CheckCircle2, Gamepad2, Gift, TrendingUp } from 'lucide-react';
 import clsx from 'clsx';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
-import { searchUsers, adminAdjustGrams, getGamificationStats } from '../../services/api';
+import { searchUsers, adminAdjustGrams, adminAdjustPoints, getGamificationStats } from '../../services/api';
 import '../../css/AdminLoyaltyPage.css';
 
 const REASONS = [
@@ -14,6 +14,7 @@ const REASONS = [
 interface UserHit {
   id: string; name: string; email: string;
   gramAccount?: { currentGrams: number; totalEarned: number; totalRedeemed: number };
+  loyaltyAccount?: { points: number; level: string; discountPct: number };
 }
 
 export default function AdminLoyaltyPage() {
@@ -32,7 +33,8 @@ export default function AdminLoyaltyPage() {
     enabled: userSearch.length >= 2, staleTime: 30_000,
   });
 
-  const [grams, setGrams] = useState('');
+  const [adjustType, setAdjustType] = useState<'grams' | 'points'>('grams');
+  const [amount, setAmount] = useState('');
   const [reason, setReason] = useState(REASONS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -45,17 +47,25 @@ export default function AdminLoyaltyPage() {
   const handleAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) { setError('Selecciona un usuario.'); return; }
-    const delta = parseInt(grams, 10);
-    if (isNaN(delta) || delta === 0) { setError('Ingresa una cantidad de gramos válida (puede ser negativa).'); return; }
+    const delta = parseInt(amount, 10);
+    if (isNaN(delta) || delta === 0) {
+      setError(`Ingresa una cantidad de ${adjustType === 'grams' ? 'gramos' : 'puntos'} válida (puede ser negativa).`);
+      return;
+    }
     setError(''); setBusy(true);
     try {
-      await adminAdjustGrams({ userId: selectedUser.id, delta, reason });
-      setSuccess(`✓ ${delta > 0 ? '+' : ''}${delta}g aplicados a ${selectedUser.name}.`);
-      setGrams(''); setSelectedUser(null); setUserSearch('');
+      if (adjustType === 'grams') {
+        await adminAdjustGrams({ userId: selectedUser.id, delta, reason });
+      } else {
+        await adminAdjustPoints({ userId: selectedUser.id, points: delta, reason });
+      }
+      const unit = adjustType === 'grams' ? 'g' : ' pts';
+      setSuccess(`✓ ${delta > 0 ? '+' : ''}${delta}${unit} aplicados a ${selectedUser.name}.`);
+      setAmount(''); setSelectedUser(null); setUserSearch('');
       setTimeout(() => setSuccess(''), 5000);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      setError(msg ?? 'Error al ajustar los gramos.');
+      setError(msg ?? `Error al ajustar los ${adjustType === 'grams' ? 'gramos' : 'puntos'}.`);
     } finally { setBusy(false); }
   };
 
@@ -87,8 +97,10 @@ export default function AdminLoyaltyPage() {
 
       <div className="admin-loyalty__form-card">
         <div className="admin-loyalty__form-header">
-          <h2 className="admin-loyalty__form-title">Ajuste Manual de Gramos</h2>
-          <p className="admin-loyalty__form-desc">Ingresa un valor positivo para sumar gramos o negativo para deducir.</p>
+          <h2 className="admin-loyalty__form-title">Ajuste Manual de Beneficios</h2>
+          <p className="admin-loyalty__form-desc">
+            Suma o deduce gramos de la billetera o puntos de fidelización. Usa un valor negativo para deducir.
+          </p>
         </div>
 
         <form onSubmit={handleAdjust} className="admin-loyalty__form-body">
@@ -124,22 +136,47 @@ export default function AdminLoyaltyPage() {
                 </>
               )}
             </div>
-            {selectedUser?.gramAccount && (
+            {selectedUser && (
               <p className="admin-loyalty__selected-info">
-                Gramos actuales: <strong>{selectedUser.gramAccount.currentGrams}g</strong>
-                {' · Ganados: '}<strong>{selectedUser.gramAccount.totalEarned}g</strong>
-                {' · Canjeados: '}<strong>{selectedUser.gramAccount.totalRedeemed}g</strong>
+                {selectedUser.gramAccount && (
+                  <>
+                    Gramos: <strong>{selectedUser.gramAccount.currentGrams}g</strong>
+                    {' · Ganados: '}<strong>{selectedUser.gramAccount.totalEarned}g</strong>
+                    {' · Canjeados: '}<strong>{selectedUser.gramAccount.totalRedeemed}g</strong>
+                  </>
+                )}
+                {selectedUser.loyaltyAccount && (
+                  <>
+                    {' · '}Puntos: <strong>{selectedUser.loyaltyAccount.points}</strong>
+                    {' ('}{selectedUser.loyaltyAccount.level}{')'}
+                  </>
+                )}
               </p>
             )}
           </div>
 
           <div className="admin-loyalty__field">
-            <label className="admin-loyalty__field-label" htmlFor="adj-grams">Cantidad de gramos</label>
-            <input id="adj-grams" type="number" step="1" value={grams} onChange={e => setGrams(e.target.value)}
+            <label className="admin-loyalty__field-label" htmlFor="adj-type">Tipo de ajuste</label>
+            <select
+              id="adj-type"
+              value={adjustType}
+              onChange={(e) => { setAdjustType(e.target.value as 'grams' | 'points'); setAmount(''); }}
+              className="admin-loyalty__field-select"
+            >
+              <option value="grams">Gramos</option>
+              <option value="points">Puntos</option>
+            </select>
+          </div>
+
+          <div className="admin-loyalty__field">
+            <label className="admin-loyalty__field-label" htmlFor="adj-amount">
+              Cantidad de {adjustType === 'grams' ? 'gramos' : 'puntos'}
+            </label>
+            <input id="adj-amount" type="number" step="1" value={amount} onChange={e => setAmount(e.target.value)}
               placeholder="Ej: 5 para sumar, -3 para deducir" className="admin-loyalty__field-input" />
-            {grams && !isNaN(parseInt(grams)) && (
-              <p className={clsx("admin-loyalty__field-hint", parseInt(grams) >= 0 ? "admin-loyalty__field-hint--positive" : "admin-loyalty__field-hint--negative")}>
-                {parseInt(grams) >= 0 ? `+${grams}g (suma)` : `${grams}g (deducción)`}
+            {amount && !isNaN(parseInt(amount)) && (
+              <p className={clsx("admin-loyalty__field-hint", parseInt(amount) >= 0 ? "admin-loyalty__field-hint--positive" : "admin-loyalty__field-hint--negative")}>
+                {parseInt(amount) >= 0 ? `+${amount}${adjustType === 'grams' ? 'g' : ' pts'} (suma)` : `${amount}${adjustType === 'grams' ? 'g' : ' pts'} (deducción)`}
               </p>
             )}
           </div>
@@ -159,7 +196,7 @@ export default function AdminLoyaltyPage() {
           )}
 
           <button type="submit" disabled={busy || !selectedUser} className="admin-loyalty__submit-btn">
-            {busy && <span className="admin-loyalty__submit-spinner" />} Aplicar Ajuste
+            {busy && <span className="admin-loyalty__submit-spinner" />} Aplicar Ajuste de {adjustType === 'grams' ? 'Gramos' : 'Puntos'}
           </button>
         </form>
       </div>
