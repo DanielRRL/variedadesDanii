@@ -3,12 +3,13 @@ import { useEffect, useRef, useCallback } from 'react';
 type AddRef = (el: HTMLElement | null) => void;
 
 export function useScrollReveal(): AddRef {
-  const elementsRef = useRef<HTMLElement[]>([]);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const elementsRef = useRef(new Set<HTMLElement>());
 
   const addRef = useCallback((el: HTMLElement | null) => {
-    if (el && !elementsRef.current.includes(el)) {
-      elementsRef.current.push(el);
-    }
+    if (!el || elementsRef.current.has(el)) return;
+    elementsRef.current.add(el);
+    observerRef.current?.observe(el);
   }, []);
 
   useEffect(() => {
@@ -27,11 +28,13 @@ export function useScrollReveal(): AddRef {
       { threshold: 0.1, rootMargin: '0px 0px -50px 0px' }
     );
 
-    elementsRef.current.forEach((el) => {
-      if (el) observer.observe(el);
-    });
+    observerRef.current = observer;
+    elementsRef.current.forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
   }, []);
 
   return addRef;

@@ -3,18 +3,16 @@ import { useEffect, useRef, useCallback } from 'react';
 export function useSectionIntersection(
   options?: IntersectionObserverInit
 ): { ref: (el: HTMLElement | null) => void } {
-  const elementsRef = useRef<HTMLElement[]>([]);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const elementsRef = useRef(new Set<HTMLElement>());
 
   const addRef = useCallback((el: HTMLElement | null) => {
-    if (el && !elementsRef.current.includes(el)) {
-      elementsRef.current.push(el);
-    }
+    if (!el || elementsRef.current.has(el)) return;
+    elementsRef.current.add(el);
+    observerRef.current?.observe(el);
   }, []);
 
   useEffect(() => {
-    const elements = elementsRef.current;
-    if (!elements.length) return;
-
     const mergedOptions = { threshold: 0.15, ...options };
 
     const observer = new IntersectionObserver(
@@ -32,11 +30,13 @@ export function useSectionIntersection(
       mergedOptions
     );
 
-    elements.forEach((el) => {
-      if (el) observer.observe(el);
-    });
+    observerRef.current = observer;
+    elementsRef.current.forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
   }, [options]);
 
   return { ref: addRef };
