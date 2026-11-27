@@ -116,6 +116,7 @@ export class SalesService {
             mlQuantity: null,
             unitPrice: GRAM_PRICE,
             subtotal: GRAM_PRICE * extraGrams,
+            freeShipping: false,
           }
         : null;
     if (extraGramsItem) prepared.push(extraGramsItem);

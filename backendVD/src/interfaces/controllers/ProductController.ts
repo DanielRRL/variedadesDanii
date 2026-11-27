@@ -29,6 +29,51 @@ import logger from "../../utils/logger";
 // bcrypt - Para verificar la contraseña del admin al eliminar.
 import bcrypt from "bcrypt";
 
+import { getEssencePrice } from "../../config/pricing";
+import { SALE_STATUSES } from "../../config/orderStatuses";
+
+interface HomeCatalogItem {
+  id: string;
+  kind: "PRODUCT" | "ESSENCE";
+  name: string;
+  priceFrom: number;
+  photoUrl: string | null;
+  gender: string;
+  productType?: string;
+  family?: string;
+  stock: number;
+  freeShipping: boolean;
+  createdAt: string;
+  soldCount: number;
+  favoriteCount: number;
+}
+
+function uniqueById(items: HomeCatalogItem[]): HomeCatalogItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.kind}:${item.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function fillToLimit(
+  items: HomeCatalogItem[],
+  pool: HomeCatalogItem[],
+  limit: number,
+): HomeCatalogItem[] {
+  return uniqueById([...items, ...pool]).slice(0, limit);
+}
+
+function dailyHash(value: string): number {
+  let hash = 0;
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
 export class ProductController {
   constructor(private readonly productRepo: IProductRepository) {}
 
@@ -41,6 +86,148 @@ export class ProductController {
     try {
       const products = await this.productRepo.findAllWithRelations();
       res.json({ success: true, data: products });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+
+  /** GET /products/highlights - Colecciones publicas para la home. */
+  getHighlights = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsedLimit = Number.parseInt(String(req.query.limit ?? "8"), 10);
+      const limit = Math.min(12, Math.max(4, Number.isFinite(parsedLimit) ? parsedLimit : 8));
+
+      const [products, essences, saleItems, favoriteRows] = await Promise.all([
+        prisma.product.findMany({
+          where: { active: true, stockUnits: { gt: 0 } },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            photoUrl: true,
+            gender: true,
+            productType: true,
+            stockUnits: true,
+            freeShipping: true,
+            createdAt: true,
+          },
+        }),
+        prisma.essence.findMany({
+          where: { active: true, stockMl: { gt: 0 } },
+          include: { olfactiveFamily: { select: { name: true } } },
+        }),
+        prisma.orderItem.findMany({
+          where: { order: { status: { in: [...SALE_STATUSES] } } },
+          select: { productId: true, essenceId: true, quantity: true },
+        }),
+        prisma.userFavorite.findMany({
+          select: { productId: true, essenceId: true },
+        }),
+      ]);
+
+      const soldByProduct = new Map<string, number>();
+      const soldByEssence = new Map<string, number>();
+      for (const item of saleItems) {
+        if (item.productId) {
+          soldByProduct.set(item.productId, (soldByProduct.get(item.productId) ?? 0) + item.quantity);
+        }
+        if (item.essenceId) {
+          soldByEssence.set(item.essenceId, (soldByEssence.get(item.essenceId) ?? 0) + item.quantity);
+        }
+      }
+
+      const favoritesByProduct = new Map<string, number>();
+      const favoritesByEssence = new Map<string, number>();
+      for (const favorite of favoriteRows) {
+        if (favorite.productId) {
+          favoritesByProduct.set(favorite.productId, (favoritesByProduct.get(favorite.productId) ?? 0) + 1);
+        }
+        if (favorite.essenceId) {
+          favoritesByEssence.set(favorite.essenceId, (favoritesByEssence.get(favorite.essenceId) ?? 0) + 1);
+        }
+      }
+
+      const productItems: HomeCatalogItem[] = products.map((product) => ({
+        id: product.id,
+        kind: "PRODUCT",
+        name: product.name,
+        priceFrom: product.price,
+        photoUrl: product.photoUrl,
+        gender: product.gender,
+        productType: product.productType,
+        stock: product.stockUnits,
+        freeShipping: product.freeShipping,
+        createdAt: product.createdAt.toISOString(),
+        soldCount: soldByProduct.get(product.id) ?? 0,
+        favoriteCount: favoritesByProduct.get(product.id) ?? 0,
+      }));
+
+      const essenceItems: HomeCatalogItem[] = essences.map((essence) => ({
+        id: essence.id,
+        kind: "ESSENCE",
+        name: essence.name,
+        priceFrom: getEssencePrice(1, false),
+        photoUrl: essence.photoUrl,
+        gender: essence.gender,
+        family: essence.olfactiveFamily?.name,
+        stock: essence.stockMl,
+        freeShipping: essence.freeShipping,
+        createdAt: essence.createdAt.toISOString(),
+        soldCount: soldByEssence.get(essence.id) ?? 0,
+        favoriteCount: favoritesByEssence.get(essence.id) ?? 0,
+      }));
+
+      const allItems = [...productItems, ...essenceItems];
+      const newArrivals = [...allItems].sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      );
+      const dailySeed = new Date().toISOString().slice(0, 10);
+      const dailyPool = [...allItems].sort(
+        (a, b) =>
+          dailyHash(`${dailySeed}:${a.kind}:${a.id}`) -
+          dailyHash(`${dailySeed}:${b.kind}:${b.id}`),
+      );
+
+      const bestSellers = fillToLimit(
+        [...allItems]
+          .filter((item) => item.soldCount > 0)
+          .sort((a, b) => b.soldCount - a.soldCount || b.favoriteCount - a.favoriteCount),
+        newArrivals,
+        limit,
+      );
+      const favorites = fillToLimit(
+        [...allItems]
+          .filter((item) => item.favoriteCount > 0)
+          .sort((a, b) => b.favoriteCount - a.favoriteCount || b.soldCount - a.soldCount),
+        newArrivals,
+        limit,
+      );
+      const recommended = fillToLimit(
+        [...allItems].sort(
+          (a, b) =>
+            b.soldCount * 3 + b.favoriteCount * 2 -
+            (a.soldCount * 3 + a.favoriteCount * 2),
+        ),
+        dailyPool,
+        limit,
+      );
+
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+      res.json({
+        success: true,
+        data: {
+          bestSellers,
+          favorites,
+          newArrivals: newArrivals.slice(0, limit),
+          dailyPick: dailyPool[0] ?? null,
+          recommended,
+        },
+      });
     } catch (error) {
       next(error);
     }
@@ -154,7 +341,7 @@ export class ProductController {
   ): Promise<void> => {
     try {
       const {
-        name, description, productType, price, stockUnits, photoUrl, gender,
+        name, description, productType, price, stockUnits, photoUrl, gender, freeShipping,
       } = req.body;
 
       // Validaciones
@@ -172,6 +359,9 @@ export class ProductController {
       if (stockUnits !== undefined && stockUnits < 0) {
         throw AppError.badRequest("stockUnits cannot be negative.");
       }
+      if (freeShipping !== undefined && typeof freeShipping !== "boolean") {
+        throw AppError.badRequest("freeShipping must be a boolean.");
+      }
 
       const initialStock = Number(stockUnits ?? 0);
       const product = await prisma.$transaction(async (tx) => {
@@ -186,6 +376,7 @@ export class ProductController {
             generatesGram: ProductController.generatesGram(productType),
             photoUrl: photoUrl || null,
             gender: gender || "UNISEX",
+            freeShipping: Boolean(freeShipping),
             active: true,
           },
         });
@@ -223,7 +414,7 @@ export class ProductController {
     try {
       const id = param(req, "id");
       const {
-        name, description, productType, price, stockUnits, photoUrl, active, gender,
+        name, description, productType, price, stockUnits, photoUrl, active, gender, freeShipping,
       } = req.body;
 
       // Validar productType si se envia
@@ -238,6 +429,9 @@ export class ProductController {
       if (stockUnits !== undefined && stockUnits < 0) {
         throw AppError.badRequest("stockUnits cannot be negative.");
       }
+      if (freeShipping !== undefined && typeof freeShipping !== "boolean") {
+        throw AppError.badRequest("freeShipping must be a boolean.");
+      }
 
       const updateData: Record<string, unknown> = {};
 
@@ -250,6 +444,7 @@ export class ProductController {
       if (price !== undefined) updateData.price = price;
       if (photoUrl !== undefined) updateData.photoUrl = photoUrl;
       if (gender !== undefined) updateData.gender = gender;
+      if (freeShipping !== undefined) updateData.freeShipping = freeShipping;
       if (active !== undefined) updateData.active = active;
 
       const product = await prisma.$transaction(async (tx) => {

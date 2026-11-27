@@ -299,6 +299,8 @@ model Essence {
   photoUrl          String?  @map("photo_url")
   /// Género al que va dirigida la esencia: MUJER, HOMBRE o UNISEX.
   gender            Gender   @default(UNISEX)
+  /// Si el envío es gratuito en Armenia al incluir esta esencia en el carrito.
+  freeShipping      Boolean  @default(false) @map("free_shipping")
   active            Boolean  @default(true)
   /// Saldo materializado de esencia en ml (se actualiza con cada movimiento)
   stockMl           Float    @default(0) @map("stock_ml")
@@ -371,6 +373,8 @@ model Product {
   photoUrl      String?     @map("photo_url")
   /// Género al que va dirigido el producto: MUJER, HOMBRE o UNISEX.
   gender        Gender      @default(UNISEX)
+  /// Si el envío es gratuito en Armenia al incluir este producto en el carrito.
+  freeShipping  Boolean     @default(false) @map("free_shipping")
 
   essence    Essence?          @relation(fields: [essenceId], references: [id])
   bottle     Bottle?           @relation(fields: [bottleId], references: [id])

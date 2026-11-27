@@ -88,11 +88,12 @@ type ProductFormData = {
   stockUnits: string;
   photoUrl: string;
   gender: string;
+  freeShipping: boolean;
 };
 
 const EMPTY_FORM: ProductFormData = {
   name: '', description: '', productType: 'LOTION',
-  price: '', stockUnits: '', photoUrl: '', gender: 'UNISEX',
+  price: '', stockUnits: '', photoUrl: '', gender: 'UNISEX', freeShipping: false,
 };
 
 function ProductForm({
@@ -106,7 +107,7 @@ function ProductForm({
   const [form, setForm] = useState<ProductFormData>(initial);
   const [photoMode, setPhotoMode] = useState<'upload' | 'url'>('url');
   const [photoUploading, setPhotoUploading] = useState(false);
-  const set = (k: keyof ProductFormData, v: string) =>
+  const set = (k: keyof ProductFormData, v: string | boolean) =>
     setForm((prev) => ({ ...prev, [k]: v }));
 
   return (
@@ -145,6 +146,10 @@ function ProductForm({
         <label className="admin-products__form-label">Stock (unidades)</label>
         <input required type="number" min={0} value={form.stockUnits} onChange={(e) => set('stockUnits', e.target.value)} className="admin-products__form-input" />
       </div>
+      <label className="admin-products__form-check">
+        <input type="checkbox" checked={form.freeShipping} onChange={(e) => set('freeShipping', e.target.checked)} />
+        Envío gratis en Armenia
+      </label>
 
       <div className="admin-products__field-group" style={{ gridColumn: '1 / -1' }}>
         <label className="admin-products__label">Foto</label>
@@ -285,6 +290,7 @@ export default function AdminProductsPage() {
         stockUnits: Number(form.stockUnits),
         photoUrl: form.photoUrl || undefined,
         gender: form.gender as Product['gender'],
+        freeShipping: form.freeShipping,
       });
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       setCreateOpen(false);
@@ -302,6 +308,7 @@ export default function AdminProductsPage() {
         stockUnits: Number(form.stockUnits),
         photoUrl: form.photoUrl || undefined,
         gender: form.gender as Product['gender'],
+        freeShipping: form.freeShipping,
       });
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       setEditTarget(null);
@@ -471,6 +478,7 @@ export default function AdminProductsPage() {
               stockUnits: String(editTarget.stockUnits),
               photoUrl: editTarget.photoUrl || '',
               gender: editTarget.gender ?? 'UNISEX',
+              freeShipping: Boolean(editTarget.freeShipping),
             }}
             onSubmit={handleEdit} loading={saving} submitLabel="Guardar cambios"
           />

@@ -237,6 +237,7 @@ export const createEssence = (data: {
   photoUrl?: string;
   tagIds?: string[];
   gender?: string;
+  freeShipping?: boolean;
 }) => api.post('/api/essences', data);
 
 /**
@@ -285,6 +286,10 @@ export const createOlfactiveFamily = (name: string) =>
  */
 export const getProducts = () =>
   api.get('/api/products');
+
+/** Colecciones públicas para la home: vendidos, favoritos, nuevos y recomendados. */
+export const getHomeHighlights = (limit = 8) =>
+  api.get('/api/products/highlights', { params: { limit } });
 
 /**
  * Fetch a single product by UUID with relations.

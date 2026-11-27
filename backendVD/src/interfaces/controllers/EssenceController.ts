@@ -140,6 +140,7 @@ export class EssenceController {
           photoUrl: e.photoUrl,
           active: e.active,
           gender: e.gender,
+          freeShipping: e.freeShipping,
           olfactiveTags: e.olfactiveTags?.map((t: any) => ({ id: t.olfactiveFamily.id, name: t.olfactiveFamily.name })) ?? [],
           currentStockMl: e.stockMl,
           createdAt: e.createdAt,
@@ -181,7 +182,7 @@ export class EssenceController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const { name, description, olfactiveFamilyId, inspirationBrand, houseId, photoUrl, tagIds, gender } = req.body;
+      const { name, description, olfactiveFamilyId, inspirationBrand, houseId, photoUrl, tagIds, gender, freeShipping } = req.body;
       if (!name || !olfactiveFamilyId) {
         throw AppError.badRequest("name and olfactiveFamilyId are required");
       }
@@ -193,6 +194,7 @@ export class EssenceController {
         houseId: houseId || undefined,
         photoUrl: photoUrl || undefined,
         gender: gender || undefined,
+        freeShipping: Boolean(freeShipping),
         olfactiveTags: tagIds ? tagIds.map((id: string) => ({ id, name: "" })) : [],
         stockMl: 0,
         active: true,

@@ -25,6 +25,8 @@ export interface EssenceProps {
   photoUrl?: string;
   /** Género al que va dirigida: MUJER, HOMBRE o UNISEX. */
   gender?: string;
+  /** Si el envío es gratuito en Armenia al incluir esta esencia. */
+  freeShipping?: boolean;
   /** Saldo actual de esencia en mililitros. */
   stockMl?: number;
   /** Etiquetas de familias olfativas adicionales (many-to-many). */
@@ -56,6 +58,7 @@ export class Essence {
   public house?: { id: string; name: string; handle: string };
   public photoUrl?: string;
   public gender: string;
+  public freeShipping: boolean;
   public stockMl: number;
   public olfactiveTags?: { id: string; name: string }[];
   public active: boolean;
@@ -74,6 +77,7 @@ export class Essence {
     this.house = props.house;
     this.photoUrl = props.photoUrl;
     this.gender = props.gender ?? Gender.UNISEX;
+    this.freeShipping = props.freeShipping ?? false;
     this.stockMl = props.stockMl ?? 0;
     this.olfactiveTags = props.olfactiveTags;
     this.active = props.active;

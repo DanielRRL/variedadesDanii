@@ -5,6 +5,7 @@
 export const queryKeys = {
   products: ['products'] as const,
   productsFeatured: ['products', 'featured'] as const,
+  homeHighlights: ['products', 'highlights'] as const,
   essences: ['essences'] as const,
   gameTokens: ['my-game-tokens'] as const,
   gramAccount: ['gram-account'] as const,

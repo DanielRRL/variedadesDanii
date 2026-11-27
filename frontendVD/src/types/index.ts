@@ -229,6 +229,8 @@ export interface Essence {
   gender?: 'MUJER' | 'HOMBRE' | 'UNISEX';
   isActive?: boolean;
   active?: boolean;
+  /** Si el envío es gratis en Armenia al incluir la esencia. */
+  freeShipping?: boolean;
   /** Minimum stock threshold in grams that triggers a low-stock alert. */
   minStockGrams?: number;
   /** Returned only when the endpoint includes stock data (admin / catalog with stock). */
@@ -278,10 +280,38 @@ export interface Product {
   active: boolean;
   /** Available units in warehouse. */
   stockUnits: number;
+  /** Si el envío es gratis en Armenia al incluir el producto. */
+  freeShipping?: boolean;
   photoUrl?: string;
   /** ISO 8601 creation timestamp. */
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** Item normalizado para las colecciones de la home. */
+export interface HomeCatalogItem {
+  id: string;
+  kind: 'PRODUCT' | 'ESSENCE';
+  name: string;
+  priceFrom: number;
+  photoUrl: string | null;
+  gender: string;
+  productType?: string;
+  family?: string;
+  stock: number;
+  freeShipping: boolean;
+  createdAt: string;
+  soldCount: number;
+  favoriteCount: number;
+}
+
+/** Colecciones públicas de /api/products/highlights. */
+export interface HomeHighlights {
+  bestSellers: HomeCatalogItem[];
+  favorites: HomeCatalogItem[];
+  newArrivals: HomeCatalogItem[];
+  dailyPick: HomeCatalogItem | null;
+  recommended: HomeCatalogItem[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

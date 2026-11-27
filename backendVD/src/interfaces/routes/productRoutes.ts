@@ -38,6 +38,7 @@ export const createProductRoutes = (
 
   // Rutas publicas: cualquiera puede ver productos
   router.get("/", productController.getAll);
+  router.get("/highlights", productController.getHighlights);
   router.get("/:id", productController.getById);
 
   // A partir de aqui, se requiere autenticacion

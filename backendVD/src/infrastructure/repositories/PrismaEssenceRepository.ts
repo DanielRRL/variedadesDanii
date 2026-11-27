@@ -86,6 +86,7 @@ export class PrismaEssenceRepository implements IEssenceRepository {
         houseId: essence.houseId || null,
         photoUrl: essence.photoUrl ?? null,
         gender: (essence.gender ?? "UNISEX") as any,
+        freeShipping: essence.freeShipping ?? false,
         active: essence.active,
         ...(essence.olfactiveTags && essence.olfactiveTags.length > 0
           ? {

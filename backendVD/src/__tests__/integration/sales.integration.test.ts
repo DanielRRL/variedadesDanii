@@ -616,4 +616,52 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     });
     expect(missingGuestData.status).toBe(400);
   });
+  it("expone destacados y aplica envío gratis por producto elegible", async () => {
+    const highlights = await request(app).get("/api/products/highlights?limit=4");
+    expect(highlights.status).toBe(200);
+    expect(Array.isArray(highlights.body.data.bestSellers)).toBe(true);
+    expect(Array.isArray(highlights.body.data.favorites)).toBe(true);
+    expect(Array.isArray(highlights.body.data.newArrivals)).toBe(true);
+    expect(Array.isArray(highlights.body.data.recommended)).toBe(true);
+    expect(highlights.body.data.bestSellers.length).toBeGreaterThan(0);
+    expect(highlights.body.data.dailyPick).toBeTruthy();
+
+    const product = await prisma.product.findFirst({
+      where: { active: true, stockUnits: { gt: 0 } },
+    });
+    expect(product).toBeTruthy();
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: { freeShipping: true },
+    });
+
+    const freeQuote = await request(app)
+      .post("/api/orders/quote")
+      .send({
+        items: [{ productId: product.id, quantity: 1 }],
+        deliveryType: "DELIVERY",
+        deliveryAddress: "Calle 10 #20-30, Armenia",
+      });
+    expect(freeQuote.status).toBe(200);
+    expect(freeQuote.body.data.freeShippingApplied).toBe(true);
+    expect(freeQuote.body.data.deliveryFee).toBe(0);
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: { freeShipping: false },
+    });
+
+    const paidQuote = await request(app)
+      .post("/api/orders/quote")
+      .send({
+        items: [{ productId: product.id, quantity: 1 }],
+        deliveryType: "DELIVERY",
+        deliveryAddress: "Calle 10 #20-30, Armenia",
+      });
+    expect(paidQuote.status).toBe(200);
+    expect(paidQuote.body.data.freeShippingApplied).toBe(false);
+    expect(paidQuote.body.data.deliveryFee).toBe(5000);
+  });
+
 })

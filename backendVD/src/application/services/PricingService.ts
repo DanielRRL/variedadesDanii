@@ -35,6 +35,7 @@ export interface PreparedOrderItem {
   mlQuantity: number | null;
   unitPrice: number;
   subtotal: number;
+  freeShipping: boolean;
 }
 
 export interface OrderDiscountLine {
@@ -49,6 +50,7 @@ export interface OrderQuote {
   subtotal: number;
   discount: number;
   deliveryFee: number;
+  freeShippingApplied: boolean;
   total: number;
   discounts: OrderDiscountLine[];
 }
@@ -159,8 +161,11 @@ export class PricingService {
       (subtotal * MAX_ORDER_DISCOUNT_PCT) / 100,
     );
     const discount = Math.min(rawDiscount, maxDiscount);
+    const freeShippingApplied = items.some((item) => item.freeShipping);
     const deliveryFee =
-      options.deliveryType === "DELIVERY" ? DELIVERY_FEE : 0;
+      options.deliveryType === "DELIVERY" && !freeShippingApplied
+        ? DELIVERY_FEE
+        : 0;
     const total = Math.max(0, subtotal - discount + deliveryFee);
 
     return {
@@ -168,6 +173,7 @@ export class PricingService {
       subtotal,
       discount,
       deliveryFee,
+      freeShippingApplied,
       total,
       discounts,
     };
@@ -208,6 +214,7 @@ export class PricingService {
       mlQuantity,
       unitPrice,
       subtotal: Math.round(unitPrice * quantity),
+      freeShipping: Boolean(essence.freeShipping),
     };
   }
 
@@ -237,6 +244,7 @@ export class PricingService {
       mlQuantity,
       unitPrice: product.price,
       subtotal: Math.round(product.price * quantity),
+      freeShipping: Boolean(product.freeShipping),
     };
   }
 }

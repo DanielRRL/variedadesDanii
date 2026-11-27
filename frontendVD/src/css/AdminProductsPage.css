@@ -110,3 +110,20 @@
 .admin-products__thumb-placeholder span { color: #94a3b8; font-size: 0.625rem; font-weight: 700; }
 .admin-products__td-info { display: flex; align-items: center; gap: 0.75rem; }
 .admin-products__td-info-text { min-width: 0; }
+
+.admin-products__form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.admin-products__form-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #d81b60;
+}
