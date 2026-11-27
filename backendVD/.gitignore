@@ -35,3 +35,6 @@ Thumbs.db
 # Archivos subidos en desarrollo/tests
 uploads/*
 !uploads/.gitkeep
+
+# Build info de TypeScript
+tsconfig.tsbuildinfo
