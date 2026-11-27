@@ -108,8 +108,6 @@ El sistema permite realizar auditorias comparando el conteo fisico con el valor 
 | GET | /api/users/:id | Ver usuario | ADMIN |
 | PATCH | /api/users/:id | Actualizar usuario | ADMIN |
 | DELETE | /api/users/:id | Desactivar usuario | ADMIN |
-| GET | /api/users/:id/addresses | Direcciones del usuario | ADMIN |
-| POST | /api/users/:id/addresses | Crear direccion | ADMIN |
 
 ### Esencias
 | Metodo | Ruta | Descripcion | Acceso |
@@ -162,14 +160,6 @@ El sistema permite realizar auditorias comparando el conteo fisico con el valor 
 | POST | /api/inventory/audit | Crear auditoria | ADMIN, SELLER |
 | GET | /api/inventory/audit/:entityType | Auditorias por tipo | ADMIN, SELLER |
 | GET | /api/inventory/audit/entity/:entityId | Auditorias de entidad | ADMIN, SELLER |
-
-### Devoluciones de frascos
-| Metodo | Ruta | Descripcion | Acceso |
-|---|---|---|---|
-| POST | /api/returns | Procesar devolucion | ADMIN, SELLER |
-| GET | /api/returns | Listar devoluciones | ADMIN, SELLER |
-| GET | /api/returns/:id | Ver devolucion | ADMIN, SELLER |
-| GET | /api/returns/user/:userId | Devoluciones de usuario | Autenticado |
 
 ### Pagos
 | Metodo | Ruta | Descripcion | Acceso |
