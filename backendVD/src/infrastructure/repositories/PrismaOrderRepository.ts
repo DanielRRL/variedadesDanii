@@ -50,6 +50,8 @@ export class PrismaOrderRepository implements IOrderRepository {
       where.OR = [
         { orderNumber: { contains: search, mode: "insensitive" } },
         { walkInClient: { contains: search, mode: "insensitive" } },
+        { walkInClientEmail: { contains: search, mode: "insensitive" } },
+        { walkInClientPhone: { contains: search } },
         { user: { name: { contains: search, mode: "insensitive" } } },
         { user: { email: { contains: search, mode: "insensitive" } } },
         { user: { phone: { contains: search } } },
@@ -137,7 +139,10 @@ export class PrismaOrderRepository implements IOrderRepository {
     return prisma.order.create({
       data: {
         orderNumber,
-        userId: data.userId,
+        userId: data.userId ?? null,
+        walkInClient: data.walkInClient,
+        walkInClientEmail: data.walkInClientEmail,
+        walkInClientPhone: data.walkInClientPhone,
         createdById: data.createdById,
         type: data.type as any,
         paymentMethod: data.paymentMethod as any,

@@ -349,6 +349,8 @@ export default function AdminOrdersPage() {
             month: "short",
           });
           const client = order.user ?? order.client;
+          const clientName = client?.name ?? order.walkInClient ?? "Invitado";
+          const clientEmail = client?.email ?? order.walkInClientEmail ?? "";
           const essenceList =
             order.items
               ?.map((it) => it.itemName || it.product?.name || "")
@@ -377,10 +379,10 @@ export default function AdminOrdersPage() {
               </td>
               <td className="admin-orders__td-client">
                 <p className="admin-orders__td-client-name">
-                  {client?.name ?? "N/A"}
+                  {clientName}
                 </p>
                 <p className="admin-orders__td-client-email">
-                  {client?.email ?? ""}
+                  {clientEmail}
                 </p>
               </td>
               <td className="admin-orders__td-items">

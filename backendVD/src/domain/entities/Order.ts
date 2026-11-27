@@ -57,7 +57,7 @@ export interface OrderItemData {
 /** Propiedades necesarias para construir un Pedido. */
 export interface OrderProps {
   id?: string;
-  userId: string;           // FK al cliente que realiza el pedido.
+  userId?: string | null;   // FK al cliente; null en checkout invitado.
   addressId?: string;       // FK a la direccion de envio (opcional).
   type: OrderType;          // Tipo de pedido.
   status: OrderStatus;      // Estado actual.
@@ -78,7 +78,7 @@ export interface OrderProps {
  */
 export class Order {
   public readonly id?: string;
-  public userId: string;
+  public userId?: string | null;
   public addressId?: string;
   public type: OrderType;
   public status: OrderStatus;

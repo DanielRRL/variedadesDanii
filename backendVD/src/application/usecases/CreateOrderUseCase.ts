@@ -19,7 +19,10 @@ import { getEssenceMlFromProductMl } from "../../config/pricing";
 import { generateOrderNumber } from "../../utils/orderNumber";
 
 export interface CreateOrderInput {
-  userId: string;
+  userId?: string;
+  walkInClientName?: string;
+  walkInClientEmail?: string;
+  walkInClientPhone?: string;
   type?: string;
   paymentMethod: string;
   notes?: string;
@@ -46,19 +49,34 @@ export class CreateOrderUseCase {
       }
     }
 
+    if (!input.userId) {
+      const guestName = (input.walkInClientName ?? "").trim();
+      const guestEmail = (input.walkInClientEmail ?? "").trim();
+      const guestPhone = (input.walkInClientPhone ?? "").trim();
+      if (guestName.length < 3 || !guestEmail || guestPhone.length < 7) {
+        throw AppError.badRequest(
+          "Guest orders require name, email and phone.",
+        );
+      }
+    }
+
     const prepared = await this.pricingService.prepareItems(input.items);
-    const loyalty = await this.loyaltyService.getOrCreateAccount(input.userId);
+    const loyalty = input.userId
+      ? await this.loyaltyService.getOrCreateAccount(input.userId)
+      : null;
 
     const subtotal = prepared.reduce((sum, item) => sum + item.subtotal, 0);
     const productBase = prepared
       .filter((item) => item.itemType === "PRODUCT")
       .reduce((sum, item) => sum + item.subtotal, 0);
-    const pointsRedemption = this.loyaltyService.calculateOrderPointsRedemption(
-      loyalty,
-      Number(input.pointsToRedeem ?? 0),
-      subtotal,
-      productBase,
-    );
+    const pointsRedemption = loyalty
+      ? this.loyaltyService.calculateOrderPointsRedemption(
+          loyalty,
+          Number(input.pointsToRedeem ?? 0),
+          subtotal,
+          productBase,
+        )
+      : { pointsUsed: 0, discountAmount: 0 };
     const extraDiscounts = pointsRedemption.discountAmount > 0
       ? [{
           type: "POINTS_REDEEM" as const,
@@ -69,7 +87,7 @@ export class CreateOrderUseCase {
       : [];
     const quote = this.pricingService.calculateTotals(prepared, {
       deliveryType,
-      loyaltyDiscountPct: loyalty.discountPct,
+      loyaltyDiscountPct: loyalty?.discountPct ?? 0,
       extraDiscounts,
     });
 
@@ -134,7 +152,10 @@ export class CreateOrderUseCase {
       const newOrder = await tx.order.create({
         data: {
           orderNumber,
-          userId: input.userId,
+          userId: input.userId ?? null,
+          walkInClient: input.userId ? null : input.walkInClientName?.trim(),
+          walkInClientEmail: input.userId ? null : input.walkInClientEmail?.trim(),
+          walkInClientPhone: input.userId ? null : input.walkInClientPhone?.trim(),
           type: (input.type ?? "ONLINE") as any,
           paymentMethod: input.paymentMethod as any,
           notes: input.notes,
@@ -185,7 +206,7 @@ export class CreateOrderUseCase {
         },
       });
 
-      if (pointsRedemption.pointsUsed > 0) {
+      if (loyalty && pointsRedemption.pointsUsed > 0) {
         const deducted = await tx.loyaltyAccount.updateMany({
           where: { id: loyalty.id!, points: { gte: pointsRedemption.pointsUsed } },
           data: { points: { decrement: pointsRedemption.pointsUsed } },
@@ -264,9 +285,12 @@ export class CreateOrderUseCase {
 
     void (async () => {
       try {
-        const user = await this.userRepo.findById(input.userId);
-        if (user?.email) {
-          await this.emailService.sendOrderConfirmation(user.email, {
+        const user = input.userId
+          ? await this.userRepo.findById(input.userId)
+          : null;
+        const destination = user?.email ?? input.walkInClientEmail?.trim();
+        if (destination) {
+          await this.emailService.sendOrderConfirmation(destination, {
             orderNumber,
             items: prepared.map((item) => ({
               name: item.itemName,

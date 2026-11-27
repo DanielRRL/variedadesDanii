@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { SaleInvoiceController } from "../controllers/SaleInvoiceController";
 import { authMiddleware } from "../middleware/authMiddleware";
+import { optionalAuth } from "../middleware/optionalAuthMiddleware";
 import { roleMiddleware } from "../middleware/roleMiddleware";
 
 /** Factura propia visible para el cliente dueno y ADMIN. */
@@ -8,9 +9,10 @@ export function createSaleInvoiceRoutes(
   controller: SaleInvoiceController,
 ): Router {
   const router = Router();
-  router.use(authMiddleware);
-  router.get("/:orderId", controller.getByOrder);
-  router.get("/:orderId/pdf", controller.downloadPdf);
+  // Las ordenes invitadas se consultan con su UUID; las registradas exigen
+  // que el token corresponda al dueno o a un ADMIN.
+  router.get("/:orderId", optionalAuth, controller.getByOrder);
+  router.get("/:orderId/pdf", optionalAuth, controller.downloadPdf);
   return router;
 }
 

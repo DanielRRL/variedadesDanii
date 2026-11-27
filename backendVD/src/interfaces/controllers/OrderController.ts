@@ -66,17 +66,19 @@ export class OrderController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      // userId viene del authMiddleware que decodifico el JWT
-      const userId = req.userId!;
+      const userId = req.userId;
       const result = await this.createOrderUseCase.execute({
         userId,
+        walkInClientName: req.body.walkInClientName,
+        walkInClientEmail: req.body.walkInClientEmail,
+        walkInClientPhone: req.body.walkInClientPhone,
         type: req.body.type || "ONLINE",
         paymentMethod: req.body.paymentMethod,
         notes: req.body.notes,
         items: req.body.items ?? req.body.products,
         deliveryType: req.body.deliveryType,
         deliveryAddress: req.body.deliveryAddress,
-        pointsToRedeem: req.body.pointsToRedeem,
+        pointsToRedeem: userId ? req.body.pointsToRedeem : undefined,
       });
       res.status(201).json({ success: true, data: result });
     } catch (error) {
@@ -196,9 +198,10 @@ export class OrderController {
       if (!order) {
         throw AppError.notFound("Order not found");
       }
-      const requesterId = req.userId as string;
-      const requesterRole = req.userRole as string;
-      if (requesterRole !== "ADMIN" && order.userId !== requesterId) {
+      const requesterId = req.userId as string | undefined;
+      const requesterRole = req.userRole as string | undefined;
+      const isGuestOrder = order.userId == null;
+      if (!isGuestOrder && requesterRole !== "ADMIN" && order.userId !== requesterId) {
         throw AppError.forbidden("You do not have access to this order");
       }
       res.json({ success: true, data: order });
@@ -405,7 +408,7 @@ export class OrderController {
       // -- Paso 5: Acciones disparadas por el nuevo estado.
 
       // 5a. DELIVERED: hooks post-entrega (puntos y gramos) sin bloquear la respuesta.
-      if (newStatus === OrderStatus.DELIVERED) {
+      if (newStatus === OrderStatus.DELIVERED && currentOrder.userId) {
         const pointsUC = this.earnPointsUseCase;
         const gramUC = this.earnGramUseCase;
         const userId = currentOrder.userId;
@@ -439,7 +442,7 @@ export class OrderController {
             logger.warn("Failed to issue sale invoice on PAID", { orderId, error: err });
           }
 
-          if (tokenSvc) {
+          if (tokenSvc && userId) {
             try {
               await tokenSvc.issueToken(userId, orderId);
               logger.info("Game token issued on PAID", { orderId, userId });
@@ -453,20 +456,27 @@ export class OrderController {
       }
 
       // 5d. Email: notificar al cliente sin bloquear la respuesta al operador.
-      void this.emailService
-        .sendOrderStatusUpdate(currentOrder.user.email, {
-          orderNumber:
-            currentOrder.orderNumber ??
-            currentOrder.id.slice(0, 8).toUpperCase(),
-          newStatus,
-          clientName: currentOrder.user.name,
-        })
-        .catch((emailErr) => {
-          logger.warn("Failed to send order status update email", {
-            orderId,
-            error: emailErr,
+      const destination =
+        currentOrder.walkInClientEmail ?? currentOrder.user?.email;
+      if (destination) {
+        void this.emailService
+          .sendOrderStatusUpdate(destination, {
+            orderNumber:
+              currentOrder.orderNumber ??
+              currentOrder.id.slice(0, 8).toUpperCase(),
+            newStatus,
+            clientName:
+              currentOrder.walkInClient ??
+              currentOrder.user?.name ??
+              "Cliente",
+          })
+          .catch((emailErr) => {
+            logger.warn("Failed to send order status update email", {
+              orderId,
+              error: emailErr,
+            });
           });
-        });
+      }
 
       res.json({ success: true, data: updatedOrder });
     } catch (error) {
@@ -489,8 +499,8 @@ export class OrderController {
   ): Promise<void> => {
     try {
       const orderId = param(req, "id");
-      const requesterId = req.userId as string;
-      const requesterRole = req.userRole as string;
+      const requesterId = req.userId as string | undefined;
+      const requesterRole = req.userRole as string | undefined;
 
       // Verificar que el pedido existe antes de chequear permisos.
       const order = await this.orderRepo.findById(orderId);
@@ -498,9 +508,10 @@ export class OrderController {
         throw AppError.notFound("Order not found");
       }
 
-      // Solo el dueno del pedido o un ADMIN pueden ver el historial.
-      // Esto previene que un cliente espie el historial de otro cliente.
-      if (requesterRole !== "ADMIN" && order.userId !== requesterId) {
+      // El dueno o un ADMIN pueden ver el historial. Las ordenes invitadas
+      // se consultan con su UUID (no adivinable) desde el seguimiento publico.
+      const isGuestOrder = order.userId == null;
+      if (!isGuestOrder && requesterRole !== "ADMIN" && order.userId !== requesterId) {
         throw AppError.forbidden("You do not have access to this order's history");
       }
 

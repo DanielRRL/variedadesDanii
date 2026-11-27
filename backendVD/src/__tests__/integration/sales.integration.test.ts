@@ -589,4 +589,31 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     expect((await request(app).get("/api/admin/reports/clients/csv").set(auth)).status).toBe(200);
     expect((await request(app).post(`/api/admin/invoices/${orderId}/retry`).set(auth)).status).toBe(201);
   });
-});
+
+  it("crea y consulta una orden de invitado sin cuenta", async () => {
+    const guestOrder = await request(app).post("/api/orders").send({
+      items: [{ productId, quantity: 1 }],
+      paymentMethod: "NEQUI",
+      walkInClientName: "Cliente Invitado",
+      walkInClientEmail: "guest@test.com",
+      walkInClientPhone: "3001234567",
+      deliveryType: "PICKUP",
+    });
+    expect(guestOrder.status).toBe(201);
+    expect(guestOrder.body.data.order.userId).toBeNull();
+    expect(guestOrder.body.data.order.walkInClient).toBe("Cliente Invitado");
+
+    const guestId = guestOrder.body.data.order.id;
+    const publicDetail = await request(app).get(`/api/orders/${guestId}`);
+    expect(publicDetail.status).toBe(200);
+    expect(publicDetail.body.data.walkInClientEmail).toBe("guest@test.com");
+    expect((await request(app).get(`/api/orders/${guestId}/history`)).status).toBe(200);
+    expect((await request(app).get("/api/orders")).status).toBe(401);
+
+    const missingGuestData = await request(app).post("/api/orders").send({
+      items: [{ productId, quantity: 1 }],
+      paymentMethod: "NEQUI",
+    });
+    expect(missingGuestData.status).toBe(400);
+  });
+})

@@ -15,9 +15,9 @@
  *    /esencia/:id         → EssenceDetailPage
  *
  *  PROTECTED — require isAuthenticated === true:
- *    /carrito             → CartPage
- *    /pedidos             → OrdersListPage
- *    /pedido/:id          → OrderDetailPage
+ *    /carrito             → CartPage (checkout invitado o autenticado)
+ *    /pago-pendiente      → PaymentPendingPage
+ *    /pedido/:id          → OrderDetailPage (seguimiento invitado o propio)
  *    /perfil              → ProfilePage
  *
  *  ADMIN — require role === 'ADMIN':
@@ -46,7 +46,6 @@ const ProductDetailPage     = lazy(() => import('../pages/ProductDetailPage'));
 
 const CartPage             = lazy(() => import('../pages/CartPage'));
 const PaymentPendingPage   = lazy(() => import('../pages/PaymentPendingPage'));
-const OrderSuccessPage     = lazy(() => import('../pages/OrderSuccessPage'));
 const OrdersListPage       = lazy(() => import('../pages/orders/OrdersListPage'));
 const OrderDetailPage      = lazy(() => import('../pages/orders/OrderDetailPage'));
 const ProfilePage          = lazy(() => import('../pages/ProfilePage'));
@@ -102,6 +101,8 @@ export const router = createBrowserRouter([
       { path: 'productos/:id',       element: <ProductDetailPage /> },
       { path: 'carrito',             element: <CartPage /> },
       { path: 'politicas/:policy',   element: <PoliciesPage /> },
+      { path: 'pago-pendiente',      element: <PaymentPendingPage /> },
+      { path: 'pedido/:id',          element: <OrderDetailPage /> },
     ],
   },
 
@@ -109,10 +110,7 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: '/pago-pendiente',    element: <PaymentPendingPage /> },
-      { path: '/pedido-exitoso',    element: <OrderSuccessPage /> },
       { path: '/pedidos',           element: <OrdersListPage /> },
-      { path: '/pedido/:id',        element: <OrderDetailPage /> },
       { path: '/perfil',            element: <ProfilePage /> },
       { path: '/perfil/favoritos',   element: <FavoritesPage /> },
       { path: '/juegos',            element: <GamesPage /> },

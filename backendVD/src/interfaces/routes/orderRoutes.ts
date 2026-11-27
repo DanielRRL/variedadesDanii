@@ -54,40 +54,45 @@ export const createOrderRoutes = (
     orderController.quote
   );
 
-  // A partir de aqui, todas las rutas requieren autenticacion
-  router.use(authMiddleware);
-
-  // Crear orden: validar campos -> revisar errores -> crear
+  // Checkout invitado: si hay token se asocia al cliente; si no, se guardan
+  // los datos de contacto en el snapshot de la orden.
   router.post(
     "/",
+    optionalAuth,
     validateOrderItems,
     createOrderValidator,
     validate,
     orderController.create
   );
 
-  // Listar todas: solo ADMIN o SELLER
-  router.get("/", roleMiddleware("ADMIN", "SELLER"), orderController.getAll);
-  // Mis ordenes: usuario autenticado ve sus propias ordenes
-  router.get("/my-orders", orderController.getByUser);
-  // Detalle de una orden por ID
-  router.get("/:id", orderController.getById);
-  // Ordenes de un usuario especifico: solo ADMIN
-  router.get("/user/:userId", roleMiddleware("ADMIN"), orderController.getByUser);
-
-  // Cambiar estado de orden: solo ADMIN/SELLER con validacion
+  // Listado y gestion requieren autenticacion. Estas rutas especificas
+  // deben declararse antes de "/:id" para no colisionar con el seguimiento.
+  router.get(
+    "/",
+    authMiddleware,
+    roleMiddleware("ADMIN", "SELLER"),
+    orderController.getAll
+  );
+  router.get("/my-orders", authMiddleware, orderController.getByUser);
+  router.get(
+    "/user/:userId",
+    authMiddleware,
+    roleMiddleware("ADMIN"),
+    orderController.getByUser
+  );
   router.patch(
     "/:id/status",
+    authMiddleware,
     roleMiddleware("ADMIN", "SELLER"),
     updateOrderStatusValidator,
     validate,
     orderController.updateStatus
   );
 
-  // Historial de estados: accesible por el dueno del pedido o ADMIN.
-  // La verificacion de propiedad se hace en el controlador (no en el middleware)
-  // porque requiere consultar la BD para obtener el userId del pedido.
-  router.get("/:id/history", orderController.getOrderHistory);
+  // Seguimiento publico de una orden: el controlador exige que sea una orden
+  // invitada o que el solicitante sea el dueno/ADMIN.
+  router.get("/:id/history", optionalAuth, orderController.getOrderHistory);
+  router.get("/:id", optionalAuth, orderController.getById);
 
   return router;
 };

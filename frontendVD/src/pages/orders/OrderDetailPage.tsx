@@ -8,6 +8,7 @@ import { AppBar } from '../../components/layout/AppBar';
 import { BottomTabBar } from '../../components/layout/BottomTabBar';
 import { Seo } from '../../components/seo/Seo';
 import { getInvoicePdf, getOrderById, getOrderHistory } from '../../services/api';
+import { useAuthStore } from '../../stores/authStore';
 import { STATUS_LABELS } from '../admin/adminShared';
 import type { Order, OrderStatusHistory } from '../../types';
 import styles from './OrderDetailPage.module.css';
@@ -145,6 +146,7 @@ function StatusTimeline({
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const [invoiceError, setInvoiceError] = useState('');
 
@@ -210,8 +212,8 @@ export default function OrderDetailPage() {
             <button onClick={() => refetchOrder()} className={styles.retryBtn}>
               Reintentar
             </button>
-            <Link to="/pedidos" className={styles.backLink}>
-              &larr; Mis pedidos
+            <Link to={isAuthenticated ? "/pedidos" : "/"} className={styles.backLink}>
+              &larr; {isAuthenticated ? "Mis pedidos" : "Volver al inicio"}
             </Link>
           </div>
         )}

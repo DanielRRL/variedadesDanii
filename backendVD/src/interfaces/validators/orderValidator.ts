@@ -59,6 +59,20 @@ export const quoteOrderValidator = [
     .optional()
     .isInt({ min: 0 })
     .withMessage("pointsToRedeem must be a non-negative integer"),
+  body("walkInClientName")
+    .optional()
+    .isString()
+    .isLength({ min: 3, max: 100 })
+    .withMessage("walkInClientName must be between 3 and 100 characters"),
+  body("walkInClientEmail")
+    .optional()
+    .isEmail()
+    .withMessage("walkInClientEmail must be a valid email"),
+  body("walkInClientPhone")
+    .optional()
+    .isString()
+    .isLength({ min: 7, max: 20 })
+    .withMessage("walkInClientPhone must be between 7 and 20 characters"),
 ];
 
 export const createOrderValidator = [
@@ -84,6 +98,20 @@ export const createOrderValidator = [
     .optional()
     .isInt({ min: 0 })
     .withMessage("pointsToRedeem must be a non-negative integer"),
+  body("walkInClientName")
+    .optional()
+    .isString()
+    .isLength({ min: 3, max: 100 })
+    .withMessage("walkInClientName must be between 3 and 100 characters"),
+  body("walkInClientEmail")
+    .optional()
+    .isEmail()
+    .withMessage("walkInClientEmail must be a valid email"),
+  body("walkInClientPhone")
+    .optional()
+    .isString()
+    .isLength({ min: 7, max: 20 })
+    .withMessage("walkInClientPhone must be between 7 and 20 characters"),
 ];
 
 /** Validacion de actualizacion de estado de orden. */

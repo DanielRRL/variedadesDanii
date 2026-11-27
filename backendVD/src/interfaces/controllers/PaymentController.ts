@@ -130,16 +130,18 @@ export class PaymentController {
               error,
             });
           }
-          try {
-            await this.gameTokenService.issueToken(
-              payment.order.userId,
-              payment.orderId,
-            );
-          } catch (error) {
-            logger.warn("Failed to issue game token after payment confirmation", {
-              paymentId,
-              error,
-            });
+          if (payment.order.userId) {
+            try {
+              await this.gameTokenService.issueToken(
+                payment.order.userId,
+                payment.orderId,
+              );
+            } catch (error) {
+              logger.warn("Failed to issue game token after payment confirmation", {
+                paymentId,
+                error,
+              });
+            }
           }
         });
       }

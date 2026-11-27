@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { formatCOP } from '../utils/format';
+import { useAuthStore } from '../stores/authStore';
 import { BUSINESS, PAYMENT_LABELS, paymentWhatsappUrl } from '../config/business';
 import { AppBar } from '../components/layout/AppBar';
 import { Seo } from '../components/seo/Seo';
@@ -48,7 +49,15 @@ interface PendingState {
 export default function PaymentPendingPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const state = (location.state ?? {}) as Partial<PendingState>;
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const storedState = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('danii_last_order') ?? '{}') as Partial<PendingState>;
+    } catch {
+      return {};
+    }
+  })();
+  const state = { ...storedState, ...(location.state ?? {}) } as Partial<PendingState>;
 
   const {
     orderNumber = '',
@@ -219,8 +228,11 @@ export default function PaymentPendingPage() {
 
         {/* ── Secondary actions ───────────────────────────────────────────── */}
         <div className={styles.actionsRow}>
-          <Link to="/pedidos" className={styles.secondaryBtn}>
-            Ver mis pedidos
+          <Link
+            to={isAuthenticated ? '/pedidos' : `/pedido/${state.orderId}`}
+            className={styles.secondaryBtn}
+          >
+            {isAuthenticated ? 'Ver mis pedidos' : 'Ver estado del pedido'}
           </Link>
           <Link to="/catalogo" className={styles.primaryLink}>
             Seguir comprando

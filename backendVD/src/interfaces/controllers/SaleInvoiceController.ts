@@ -156,7 +156,13 @@ export class SaleInvoiceController {
       return;
     }
     const order = await this.orderRepo.findById(orderId);
-    if (!order || order.userId !== req.userId) {
+    if (!order) {
+      throw AppError.notFound("Order not found");
+    }
+    if (order.userId == null) {
+      return;
+    }
+    if (order.userId !== req.userId) {
       throw AppError.forbidden("You can only view your own invoices.");
     }
   }

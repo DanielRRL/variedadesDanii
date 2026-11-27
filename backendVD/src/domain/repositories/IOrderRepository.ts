@@ -14,7 +14,10 @@
  * de la entidad de dominio.
  */
 export interface CreateOrderData {
-  userId: string;        // Cliente que realiza la compra.
+  userId?: string | null; // Cliente registrado; null en checkout invitado.
+  walkInClient?: string | null;
+  walkInClientEmail?: string | null;
+  walkInClientPhone?: string | null;
   deliveryType?: string;
   deliveryAddress?: string;
   deliveryFee?: number;

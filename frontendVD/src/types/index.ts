@@ -335,6 +335,10 @@ export interface OrderItem {
 /** Full order entity returned by /api/orders/:id. */
 export interface Order {
   id: string;
+  userId?: string | null;
+  walkInClient?: string | null;
+  walkInClientEmail?: string | null;
+  walkInClientPhone?: string | null;
   invoiceNumber?: string | null;
   payment?: {
     id: string;
@@ -422,6 +426,9 @@ export interface CreateOrderInput {
   products?: Array<{ productId: string; quantity: number }>;
   paymentMethod: 'NEQUI' | 'BREB';
   type: Order['type'];
+  walkInClientName?: string;
+  walkInClientEmail?: string;
+  walkInClientPhone?: string;
   deliveryType?: 'PICKUP' | 'DELIVERY';
   deliveryAddress?: string;
   notes?: string;

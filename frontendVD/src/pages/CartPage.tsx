@@ -177,6 +177,9 @@ export default function CartPage() {
 
   // ── Local UI state ─────────────────────────────────────────────────────────
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [guestName, setGuestName]             = useState('');
+  const [guestEmail, setGuestEmail]           = useState('');
+  const [guestPhone, setGuestPhone]           = useState('');
   const [isSubmitting, setIsSubmitting]       = useState(false);
   const [errorMsg, setErrorMsg]               = useState('');
 
@@ -249,14 +252,29 @@ export default function CartPage() {
   const disabledReason = useMemo(() => {
     if (items.length === 0) return '';
     if (outOfStockLines.size > 0) return 'Hay productos sin stock. Ajusta el carrito.';
-    if (!isAuthenticated) return 'Inicia sesión para completar tu compra';
+    if (!isAuthenticated) {
+      if (guestName.trim().length < 3) return 'Ingresa tu nombre completo';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) return 'Ingresa un correo válido';
+      if (!/^[0-9]{10}$/.test(guestPhone.trim())) return 'Ingresa un teléfono de 10 dígitos';
+    }
     if (!paymentMethod) return 'Selecciona un método de pago';
     if (deliveryType === 'delivery' && deliveryAddress.trim().length < 10) {
       return 'Ingresa tu dirección de entrega';
     }
     if (quoteError) return 'No pudimos cotizar el pedido. Revisa tu conexión.';
     return '';
-  }, [items.length, isAuthenticated, outOfStockLines, paymentMethod, deliveryType, deliveryAddress, quoteError]);
+  }, [
+    items.length,
+    isAuthenticated,
+    guestName,
+    guestEmail,
+    guestPhone,
+    outOfStockLines,
+    paymentMethod,
+    deliveryType,
+    deliveryAddress,
+    quoteError,
+  ]);
 
   const canSubmit = items.length > 0 && !disabledReason && !isSubmitting;
 
@@ -274,6 +292,9 @@ export default function CartPage() {
         ),
         paymentMethod,
         type: 'ONLINE',
+        walkInClientName: isAuthenticated ? undefined : guestName.trim(),
+        walkInClientEmail: isAuthenticated ? undefined : guestEmail.trim(),
+        walkInClientPhone: isAuthenticated ? undefined : guestPhone.trim(),
         deliveryType: deliveryType === 'delivery' ? 'DELIVERY' : 'PICKUP',
         deliveryAddress:
           deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
@@ -293,15 +314,19 @@ export default function CartPage() {
 
       clearCart();
 
+      const pendingState = {
+        orderId,
+        orderNumber,
+        total: order.total ?? finalTotal,
+        paymentMethod,
+        deliveryType,
+        deliveryAddress:
+          deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
+      };
+      sessionStorage.setItem('danii_last_order', JSON.stringify(pendingState));
+
       navigate('/pago-pendiente', {
-        state: {
-          orderId,
-          orderNumber,
-          total: order.total ?? finalTotal,
-          paymentMethod,
-          deliveryType,
-          deliveryAddress: deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
-        },
+        state: pendingState,
         replace: true,
       });
     } catch (err: unknown) {
@@ -444,6 +469,44 @@ export default function CartPage() {
             </div>
           </div>
         </div>
+
+        {/* ── Guest contact data ───────────────────────────────────────────── */}
+        {!isAuthenticated && (
+          <div className="cart-payment">
+            <h3 className="cart-payment__title">Datos de contacto</h3>
+            <p className="text-[11px] text-muted mb-3">
+              Compra como invitado. Si quieres acumular puntos y ver tus pedidos,{' '}
+              <Link to="/login" className="text-brand-pink underline">inicia sesión</Link>.
+            </p>
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                placeholder="Nombre completo"
+                autoComplete="name"
+                className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text-primary outline-none focus:border-brand-pink"
+              />
+              <input
+                type="email"
+                value={guestEmail}
+                onChange={(e) => setGuestEmail(e.target.value)}
+                placeholder="Correo electrónico"
+                autoComplete="email"
+                className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text-primary outline-none focus:border-brand-pink"
+              />
+              <input
+                type="tel"
+                value={guestPhone}
+                onChange={(e) => setGuestPhone(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
+                placeholder="Teléfono (10 dígitos)"
+                autoComplete="tel"
+                inputMode="numeric"
+                className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text-primary outline-none focus:border-brand-pink"
+              />
+            </div>
+          </div>
+        )}
 
         {/* ── SECTION 7 — Payment method ───────────────────────────────────── */}
         <div className="cart-payment">

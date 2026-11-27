@@ -421,7 +421,8 @@ model BottleMovement {
 
 model Order {
   id                String        @id @default(uuid())
-  userId            String        @map("user_id")
+  /// Cliente registrado. Null en checkout invitado.
+  userId            String?       @map("user_id")
   /// Vendedor/admin que registro la orden (POS o soporte)
   createdById       String?       @map("created_by_id")
   type              OrderType     @default(ONLINE)
@@ -459,7 +460,7 @@ model Order {
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
-  user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user          User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdBy     User?                @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   items         OrderItem[]
   payment       Payment?
