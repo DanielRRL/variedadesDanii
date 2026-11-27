@@ -27,8 +27,7 @@
  *    /admin/clientes      → AdminClientsPage
  */
 
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-router-dom';
-import { useAuthStore } from '../stores/authStore';
+import { createBrowserRouter, Outlet, ScrollRestoration } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 
 // ── Lazy page imports (code-split per route) ──────────────────────────────────
@@ -55,6 +54,7 @@ const FavoritesPage        = lazy(() => import('../pages/FavoritesPage'));
 const GamesPage            = lazy(() => import('../pages/GamesPage'));
 const MyGramsPage          = lazy(() => import('../pages/MyGramsPage'));
 const NotFoundPage         = lazy(() => import('../pages/NotFoundPage'));
+const PoliciesPage         = lazy(() => import('../pages/PoliciesPage'));
 
 const AdminDashboardPage   = lazy(() => import('../pages/admin/AdminDashboardPage'));
 const AdminInventoryPage   = lazy(() => import('../pages/admin/AdminInventoryPage'));
@@ -70,49 +70,8 @@ const AdminSalesPage        = lazy(() => import('../pages/admin/AdminSalesPage')
 const AdminRevenueReportPage = lazy(() => import('../pages/admin/AdminRevenueReportPage'));
 const AdminLayout          = lazy(() => import('../pages/admin/AdminLayout'));
 
-// ── Route guard components ────────────────────────────────────────────────────
-
-/**
- * ProtectedRoute — Redirects unauthenticated users to /login.
- * Wraps all routes that require a valid session.
- */
-function ProtectedRoute() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
-  return (
-    <ErrorBoundary>
-      <Suspense fallback={<PageLoader />}>
-        <>
-          <ScrollRestoration />
-          <Outlet />
-        </>
-      </Suspense>
-    </ErrorBoundary>
-  );
-}
-
-/**
- * AdminRoute — Redirects non-admin users to the home page.
- * Must be nested inside ProtectedRoute (assumes isAuthenticated is already checked).
- */
-function AdminRoute() {
-  const user = useAuthStore((s) => s.user);
-  if (user?.role !== 'ADMIN') {
-    return <Navigate to="/" replace />;
-  }
-  return <Outlet />;
-}
-
-/** Minimal loading state shown while lazy-loaded page chunks are fetched. */
-function PageLoader() {
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <div className="w-8 h-8 border-4 border-brand-pink border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
-}
+// ── Route guards ─────────────────────────────────────────────────────────────
+import { PageLoader, ProtectedRoute, AdminRoute } from '../components/routing/RouteGuards';
 
 // ── Router definition ─────────────────────────────────────────────────────────
 
@@ -141,6 +100,8 @@ export const router = createBrowserRouter([
       { path: 'catalogo',            element: <CatalogPage /> },
       { path: 'esencia/:id',         element: <EssenceDetailPage /> },
       { path: 'productos/:id',       element: <ProductDetailPage /> },
+      { path: 'carrito',             element: <CartPage /> },
+      { path: 'politicas/:policy',   element: <PoliciesPage /> },
     ],
   },
 
@@ -148,7 +109,6 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: '/carrito',          element: <CartPage /> },
       { path: '/pago-pendiente',    element: <PaymentPendingPage /> },
       { path: '/pedido-exitoso',    element: <OrderSuccessPage /> },
       { path: '/pedidos',           element: <OrdersListPage /> },

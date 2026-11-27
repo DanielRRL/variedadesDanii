@@ -396,7 +396,7 @@ export class AdminController {
     try {
       const clientId = param(req, "id");
 
-      const [user, orders, gramAccount, redemptions, gameTokens] = await Promise.all([
+      const [user, orders, gramAccount, loyaltyAccount, redemptions, gameTokens] = await Promise.all([
         prisma.user.findUnique({
           where: { id: clientId },
           select: { id: true, name: true, email: true, phone: true, role: true, active: true, createdAt: true },
@@ -407,7 +407,16 @@ export class AdminController {
           take: 50,
           select: { id: true, orderNumber: true, status: true, total: true, createdAt: true },
         }),
-        prisma.gramAccount.findUnique({ where: { userId: clientId } }),
+        prisma.gramAccount.findUnique({
+          where: { userId: clientId },
+          include: {
+            transactions: { orderBy: { createdAt: "desc" }, take: 50 },
+          },
+        }),
+        prisma.loyaltyAccount.findUnique({
+          where: { userId: clientId },
+          select: { points: true, level: true, discountPct: true },
+        }),
         prisma.essenceRedemption.findMany({
           where: { userId: clientId },
           orderBy: { createdAt: "desc" },
@@ -425,7 +434,15 @@ export class AdminController {
 
       res.json({
         success: true,
-        data: { user, orders, gramAccount, redemptions, gameTokens },
+        data: {
+          user,
+          orders,
+          gramAccount,
+          gramTransactions: gramAccount?.transactions ?? [],
+          loyaltyAccount,
+          redemptions,
+          gameTokens,
+        },
       });
     } catch (error) {
       next(error);
@@ -449,6 +466,8 @@ export class AdminController {
         activeRedemptions,
         activeTokensCount,
         currentChallenge,
+        completedGames,
+        activeAccounts,
       ] = await Promise.all([
         prisma.gameToken.count(),
         prisma.gramAccount.aggregate({ _sum: { totalEarned: true } }),
@@ -459,6 +478,8 @@ export class AdminController {
           where: { active: true, weekEnd: { gte: new Date() } },
           orderBy: { weekStart: "desc" },
         }),
+        prisma.gameToken.count({ where: { status: "USED" } }),
+        prisma.gramAccount.count(),
       ]);
 
       // Top 10 jugadores por gramos ganados
@@ -497,6 +518,8 @@ export class AdminController {
           // Aliases the frontend expects
           totalGramsIssued: totalGramsEarned,
           activeTokens: activeTokensCount,
+          completedGames,
+          activeAccounts,
           topGamePlayers: enrichedPlayers,
           activeRedemptions,
           weeklyChallenge: currentChallenge,

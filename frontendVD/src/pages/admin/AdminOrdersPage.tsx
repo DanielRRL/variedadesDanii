@@ -139,6 +139,7 @@ const STATUS_OPTIONS = [
   "PAID",
   "PREPARING",
   "READY",
+  "SHIPPED",
   "DELIVERED",
   "CANCELLED",
 ];
@@ -162,6 +163,8 @@ export default function AdminOrdersPage() {
       getAdminOrders({
         search: search || undefined,
         status: status || undefined,
+        from: from || undefined,
+        to: to ? `${to}T23:59:59` : undefined,
         page,
         limit,
       }),
@@ -345,11 +348,22 @@ export default function AdminOrdersPage() {
             day: "2-digit",
             month: "short",
           });
+          const client = order.user ?? order.client;
           const essenceList =
             order.items
-              ?.map((it) => it.product?.name ?? "")
+              ?.map((it) => it.itemName || it.product?.name || "")
               .filter(Boolean)
               .join(", ") ?? "—";
+          const delivery = order.deliveryType === "DELIVERY"
+            ? (order.deliveryAddress || "Domicilio")
+            : "Recoger en tienda";
+          const paymentLabel = order.paymentMethod === "BREB"
+            ? "Bre-B"
+            : order.paymentMethod === "NEQUI"
+              ? "Nequi"
+              : order.paymentMethod === "CASH"
+                ? "Efectivo"
+                : order.paymentMethod;
 
           return (
             <>
@@ -363,10 +377,10 @@ export default function AdminOrdersPage() {
               </td>
               <td className="admin-orders__td-client">
                 <p className="admin-orders__td-client-name">
-                  {order.client?.name ?? "N/A"}
+                  {client?.name ?? "N/A"}
                 </p>
                 <p className="admin-orders__td-client-email">
-                  {order.client?.email ?? ""}
+                  {client?.email ?? ""}
                 </p>
               </td>
               <td className="admin-orders__td-items">
@@ -378,10 +392,10 @@ export default function AdminOrdersPage() {
                 {formatCOP(order.total)}
               </td>
               <td className="admin-orders__td-payment">
-                {order.paymentMethod ?? "—"}
+                {paymentLabel ?? "—"}
               </td>
               <td className="admin-orders__td-address">
-                {order.notes?.startsWith('Entrega:') ? order.notes.replace('Entrega:', '').trim() : '—'}
+                {delivery}
               </td>
               <td className="admin-orders__td-status">
                 <AdminStatusBadge

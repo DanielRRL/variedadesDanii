@@ -169,7 +169,7 @@ function ProductForm({
               try {
                 const res = await uploadImage(file);
                 const url = res.data?.url as string | undefined;
-                if (url) setForm((f: any) => ({ ...f, photoUrl: url.startsWith('http') ? url : `${import.meta.env.VITE_API_URL ?? 'http://localhost:4000'}${url}` }));
+                if (url) setForm((f) => ({ ...f, photoUrl: url.startsWith('http') ? url : `${import.meta.env.VITE_API_URL ?? 'http://localhost:4000'}${url}` }));
               } catch { alert('Error al subir la imagen'); }
               finally { setPhotoUploading(false); }
             }} />
@@ -179,7 +179,7 @@ function ProductForm({
           <input type="url" value={form.photoUrl}
             onChange={(e) => {
               const val = normaliseDriveUrl(e.target.value);
-              setForm((f: any) => ({ ...f, photoUrl: val }));
+              setForm((f) => ({ ...f, photoUrl: val }));
             }}
             placeholder="https://drive.google.com/file/d/... o URL externa"
             className="admin-products__input" />

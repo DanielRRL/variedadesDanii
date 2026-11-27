@@ -15,7 +15,7 @@ export interface LoyaltyAccount {
   /** Accumulated points (100 pts = $1,000 COP discount roughly). */
   points: number;
   /** Tier level: BASIC < PREFERRED < VIP. */
-  level: 'BASIC' | 'PREFERRED' | 'VIP';
+  level: 'BASIC' | 'PREFERRED' | 'VIP' | 'ELITE';
   /** Recurring percentage discount applied to every order at checkout. */
   discountPct: number;
 
@@ -39,6 +39,7 @@ export interface LoyaltyTransaction {
 /** Order with admin-visible client info. Returned by GET /api/orders (admin view). */
 export interface AdminOrder extends Order {
   client?: { id: string; name: string; email: string };
+  user?: { id: string; name: string; email: string; phone?: string } | null;
 }
 
 /** KPI data returned by GET /api/admin/dashboard. */
@@ -292,6 +293,8 @@ export interface Product {
  * Now product-based (lotions, creams, etc.) — no more oz/ml/bottle selection.
  */
 export interface CartItem {
+  /** Identificador único de la línea (producto + esencia + oz). */
+  lineId?: string;
   productId: string;
   /** Cuando la linea es una esencia del catalogo. */
   essenceId?: string;
@@ -332,6 +335,14 @@ export interface OrderItem {
 /** Full order entity returned by /api/orders/:id. */
 export interface Order {
   id: string;
+  invoiceNumber?: string | null;
+  payment?: {
+    id: string;
+    method: string;
+    status: 'PENDING' | 'CONFIRMED' | 'FAILED' | 'REFUNDED';
+    amount: number;
+    reference?: string | null;
+  } | null;
   /** Human-readable order number in format VD-YYYYXXXX. */
   orderNumber: string;
   /** Current fulfillment status. READY = prepared, awaiting pickup/delivery. */
@@ -392,8 +403,10 @@ export interface EssenceFilters {
 export interface OrderStatusHistory {
   id: string;
   orderId: string;
-  status: Order['status'];
-  notes?: string;
+  fromStatus: Order['status'];
+  toStatus: Order['status'];
+  changedById: string;
+  notes?: string | null;
   createdAt: string; // ISO 8601
 }
 
@@ -407,7 +420,7 @@ export interface CreateOrderInput {
   }>;
   /** Formato legado; el backend lo acepta durante la transicion. */
   products?: Array<{ productId: string; quantity: number }>;
-  paymentMethod: Order['paymentMethod'];
+  paymentMethod: 'NEQUI' | 'BREB';
   type: Order['type'];
   deliveryType?: 'PICKUP' | 'DELIVERY';
   deliveryAddress?: string;

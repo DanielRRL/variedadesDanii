@@ -32,9 +32,9 @@ export default function VerifyEmailPage() {
         variant="green"
         features={[
           {
-            icon: <span className="text-3xl font-heading font-bold text-yellow-300">+2</span>,
-            title: 'Fichas de bienvenida acreditados',
-            description: 'fichas en tu cuenta',
+            icon: <span className="text-3xl font-heading font-bold text-yellow-300">✓</span>,
+            title: 'Cuenta verificada',
+            description: 'Ya puedes iniciar sesión',
           },
         ]}
       >
@@ -45,29 +45,12 @@ export default function VerifyEmailPage() {
           Tu cuenta está lista. Descubre todo lo que Variedades DANII tiene para ti.
         </p>
 
-        {/* Welcome bonus card */}
-        <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 bg-brand-pink/10 rounded-full flex items-center justify-center">
-              <span className="text-brand-pink text-lg">🎁</span>
-            </div>
-            <div>
-              <p className="font-heading font-semibold text-sm text-text-primary">Bono de bienvenida activo</p>
-              <p className="text-xs text-muted">Por unirte a Variedades Danii</p>
-            </div>
-          </div>
-          <div className="flex items-center justify-between bg-white rounded-lg px-4 py-2.5 border border-yellow-100">
-            <span className="text-sm text-text-primary">Fichas disponibles ahora</span>
-            <span className="font-heading font-bold text-lg text-brand-pink">2 VDC's</span>
-          </div>
-        </div>
-
         {/* Quick links */}
         <div className="grid grid-cols-2 gap-3 mt-5">
           <div className="bg-gray-50 rounded-xl px-4 py-3 text-center">
             <RefreshCcw size={18} className="mx-auto text-muted mb-1" />
             <p className="text-xs font-semibold text-text-primary">Programa Frascos</p>
-            <p className="text-[10px] text-muted">Devuelve y ahorra $2.000 cada vez</p>
+            <p className="text-[10px] text-muted">Pregunta por nuestras promociones vigentes</p>
           </div>
           <div className="bg-gray-50 rounded-xl px-4 py-3 text-center">
             <Bell size={18} className="mx-auto text-muted mb-1" />

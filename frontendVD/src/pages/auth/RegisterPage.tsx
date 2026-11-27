@@ -45,16 +45,16 @@ const STEP_FEATURES: Record<number, { headline: string; description: string; fea
     headline: 'Únete a nuestra comunidad de fragancias',
     description: 'Crea tu cuenta gratis y empieza a disfrutar de esencias premium al mejor precio del Eje Cafetero.',
     features: [
-      { icon: <Gift size={18} />, title: '2 fichas de bienvenida', description: 'Solo por registrarte hoy' },
+      { icon: <Gift size={18} />, title: 'Gramos y puntos', description: 'Acumula con cada compra' },
       { icon: <ClipboardList size={18} />, title: 'Seguimiento de pedidos', description: 'En tiempo real por WhatsApp' },
       { icon: <History size={18} />, title: 'Historial de compras', description: 'Recarga tu favorita fácilmente' },
     ],
   },
   2: {
     headline: 'Protege tu cuenta con una contraseña segura',
-    description: 'Usamos bcrypt de nivel bancario. Tus datos y pedidos están completamente cifrados y seguros.',
+    description: 'Tu contraseña se guarda con hash bcrypt. Nunca la compartimos ni la mostramos.',
     features: [
-      { icon: <ShieldCheck size={18} />, title: 'Datos personales cifrados', description: '' },
+      { icon: <ShieldCheck size={18} />, title: 'Contraseña protegida con bcrypt', description: '' },
     ],
   },
 };
@@ -171,7 +171,8 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register({ name, phone, email, password, referralCode: referralCode || undefined });
-      navigate('/verify-email-sent');
+      sessionStorage.setItem('danii_pending_email', email);
+      navigate('/verify-email-sent', { state: { email } });
     } catch (err) {
       const msg = axios.isAxiosError(err)
         ? (err.response?.data?.message ?? 'No se pudo crear la cuenta. Intenta de nuevo.')
@@ -441,9 +442,9 @@ export default function RegisterPage() {
             />
             <span className="terms-text">
               Acepto los{' '}
-              <a href="#" className="terms-link">términos y condiciones</a>
+              <Link to="/politicas/terminos" className="terms-link">términos y condiciones</Link>
               {' '}y la{' '}
-              <a href="#" className="terms-link">política de privacidad</a>
+              <Link to="/politicas/privacidad" className="terms-link">política de privacidad</Link>
               {' '}de Variedades DANII Perfumería.
             </span>
           </label>

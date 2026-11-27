@@ -5,7 +5,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
   Share2,
@@ -31,6 +31,7 @@ import {
   getMyGameTokens,
   getMyReferralCode,
   getMyFavorites,
+  getLoyaltyAccount,
   resendVerification,
   updateMyProfile,
 } from "../services/api";
@@ -218,6 +219,7 @@ function LogoutDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCancel
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const clearAuth = useAuthStore((s) => s.clearAuth);
 
@@ -246,7 +248,15 @@ export default function ProfilePage() {
     staleTime: 30_000,
   });
 
+  const { data: loyaltyRes } = useQuery({
+    queryKey: ["loyalty", "account"],
+    queryFn: getLoyaltyAccount,
+    staleTime: 60_000,
+  });
+
   const referral = referralRes?.data;
+  const loyalty = loyaltyRes?.data?.account;
+  const referralUses = referral?.usageCount ?? referral?.totalReferrals ?? 0;
   const rawTokens = tokensRes?.data?.pendingTokens ?? tokensRes?.data;
   const allTokens: GameToken[] = Array.isArray(rawTokens) ? rawTokens : [];
   const pendingTokens = allTokens.filter((t) => t.status === "PENDING");
@@ -258,7 +268,7 @@ export default function ProfilePage() {
     ? user.name.split(" ").slice(0, 2).map((w: string) => w[0]?.toUpperCase() ?? "").join("")
     : "?";
 
-  const level = user?.loyaltyAccount?.level;
+  const level = loyalty?.level ?? user?.loyaltyAccount?.level;
 
   const handleResendVerification = async () => {
     setResendLoading(true);
@@ -283,6 +293,7 @@ export default function ProfilePage() {
 
   const handleLogout = () => {
     clearAuth();
+    queryClient.clear();
     navigate("/", { replace: true });
   };
 
@@ -321,10 +332,10 @@ export default function ProfilePage() {
               {level && level !== "BASIC" && (
                 <span className={clsx(
                   "profile-hero__lvl-badge",
-                  level === "VIP" ? "profile-hero__lvl-badge--vip" : "profile-hero__lvl-badge--preferred",
+                  level === "VIP" || level === "ELITE" ? "profile-hero__lvl-badge--vip" : "profile-hero__lvl-badge--preferred",
                 )}>
-                  {level === "VIP" ? <Crown size={11} strokeWidth={2.5} /> : <Star size={11} strokeWidth={2.5} />}
-                  {level === "VIP" ? "VIP" : "Preferencial"}
+                  {level === "VIP" || level === "ELITE" ? <Crown size={11} strokeWidth={2.5} /> : <Star size={11} strokeWidth={2.5} />}
+                  {level === "ELITE" ? "ELITE" : level === "VIP" ? "VIP" : "Preferencial"}
                 </span>
               )}
               <span className="profile-hero__detail">{user?.phone}</span>
@@ -389,7 +400,7 @@ export default function ProfilePage() {
             icon={Share2}
             label="Invitar amigos"
             subtitle={referral?.code ?? undefined}
-            onClick={() => {}}
+            onClick={() => { if (referral?.code) handleCopyCode(referral.code); }}
             rightElement={
               <span
                 role="button"
@@ -404,10 +415,10 @@ export default function ProfilePage() {
               </span>
             }
           />
-          {referral?.usages !== undefined && (
+          {referralUses > 0 && (
             <Row
               icon={Share2}
-              label={`${referral.usages} ${referral.usages === 1 ? "amigo ha usado" : "amigos han usado"} tu código`}
+              label={`${referralUses} ${referralUses === 1 ? "amigo ha usado" : "amigos han usado"} tu código`}
               onClick={() => {}}
               rightElement={null}
             />

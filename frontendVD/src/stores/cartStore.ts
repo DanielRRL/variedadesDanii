@@ -1,13 +1,22 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { CartItem, Product } from '../types';
+import type { OnlinePaymentMethod } from '../config/business';
 
 const MAX_QUANTITY_PER_ITEM = 10;
+
+export function makeLineId(productId: string, essenceId?: string, oz?: number): string {
+  return `${productId}:${essenceId ?? ''}:${oz ?? ''}`;
+}
+
+export function cartItemLineId(item: CartItem): string {
+  return item.lineId ?? makeLineId(item.productId, item.essenceId, item.oz);
+}
 
 interface CartState {
   items: CartItem[];
   deliveryType: 'pickup' | 'delivery';
-  paymentMethod: 'NEQUI' | 'DAVIPLATA' | 'BANCOLOMBIA' | 'BREB' | 'CASH' | '';
+  paymentMethod: OnlinePaymentMethod | '';
   nequiPhone: string;
 }
 
@@ -17,8 +26,8 @@ interface CartActions {
     quantity?: number,
     meta?: { essenceId?: string; oz?: number },
   ) => void;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, qty: number) => void;
+  removeItem: (lineId: string) => void;
+  updateQuantity: (lineId: string, qty: number) => void;
   clearCart: () => void;
   setDeliveryType: (type: CartState['deliveryType']) => void;
   setPaymentMethod: (method: CartState['paymentMethod']) => void;
@@ -37,12 +46,15 @@ export const useCartStore = create<CartState & CartActions>()(
 
   addItem: (product, quantity = 1, meta) =>
     set((state) => {
-      const existing = state.items.find((i) => i.productId === product.id);
+      const lineId = makeLineId(product.id, meta?.essenceId, meta?.oz);
+      const existing = state.items.find(
+        (i) => (i.lineId ?? makeLineId(i.productId, i.essenceId, i.oz)) === lineId,
+      );
       if (existing) {
         const newQty = Math.min(existing.quantity + quantity, MAX_QUANTITY_PER_ITEM);
         return {
           items: state.items.map((i) =>
-            i.productId === product.id
+            (i.lineId ?? makeLineId(i.productId, i.essenceId, i.oz)) === lineId
               ? { ...i, quantity: newQty, lineTotal: newQty * i.unitPrice }
               : i
           ),
@@ -50,6 +62,7 @@ export const useCartStore = create<CartState & CartActions>()(
       }
       const qty = Math.min(quantity, MAX_QUANTITY_PER_ITEM);
       const item: CartItem = {
+        lineId,
         productId: product.id,
         essenceId: meta?.essenceId,
         oz: meta?.oz,
@@ -63,20 +76,26 @@ export const useCartStore = create<CartState & CartActions>()(
       return { items: [...state.items, item] };
     }),
 
-  removeItem: (productId) =>
+  removeItem: (lineId) =>
     set((state) => ({
-      items: state.items.filter((i) => i.productId !== productId),
+      items: state.items.filter(
+        (i) => (i.lineId ?? makeLineId(i.productId, i.essenceId, i.oz)) !== lineId,
+      ),
     })),
 
-  updateQuantity: (productId, qty) =>
+  updateQuantity: (lineId, qty) =>
     set((state) => {
       if (qty <= 0) {
-        return { items: state.items.filter((i) => i.productId !== productId) };
+        return {
+          items: state.items.filter(
+            (i) => (i.lineId ?? makeLineId(i.productId, i.essenceId, i.oz)) !== lineId,
+          ),
+        };
       }
       const capped = Math.min(qty, MAX_QUANTITY_PER_ITEM);
       return {
         items: state.items.map((i) =>
-          i.productId === productId
+          (i.lineId ?? makeLineId(i.productId, i.essenceId, i.oz)) === lineId
             ? { ...i, quantity: capped, lineTotal: capped * i.unitPrice }
             : i
         ),

@@ -189,7 +189,7 @@ export default function CatalogPage() {
 
   const { data: essencesRes, isLoading: essLoading, isError: essError, refetch: retryEssences } = useQuery({
     queryKey: queryKeys.essences,
-    queryFn: () => getEssences(),
+    queryFn: () => getEssences({ limit: 200 }),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -207,6 +207,9 @@ export default function CatalogPage() {
 
   const challenge = useMemo(() => {
     const body = challengeRes?.data;
+    if (body?.challenge) {
+      return { ...body.challenge, myProgress: body.progress ?? undefined };
+    }
     if (body && typeof body === 'object' && 'id' in body) return body;
     return null;
   }, [challengeRes]);
@@ -217,8 +220,15 @@ export default function CatalogPage() {
     for (const type of CATEGORY_ORDER) map[type] = [];
     for (const p of allProducts) {
       if (p.productType === 'LOTION') {
-        if (p.gender === 'HOMBRE') map['LOTION_HOMBRE'].push(p);
-        else map['LOTION_MUJER'].push(p);
+        if (p.gender === 'HOMBRE') {
+          map['LOTION_HOMBRE'].push(p);
+        } else if (p.gender === 'MUJER') {
+          map['LOTION_MUJER'].push(p);
+        } else {
+          // Unisex se muestra en ambas categorías para no ocultarlo.
+          map['LOTION_MUJER'].push(p);
+          map['LOTION_HOMBRE'].push(p);
+        }
       } else if (map[p.productType]) {
         map[p.productType].push(p);
       }
@@ -307,8 +317,8 @@ export default function CatalogPage() {
           </button>
           {user ? (
             <button onClick={() => navigate('/perfil')} className="catalog-topbar__avatar" aria-label="Perfil">
-              <span className={clsx('catalog-topbar__avatar-initials', level === 'VIP' ? 'text-brand-gold' : 'text-brand-pink')}>{initials}</span>
-              {level === 'VIP' && <span className="catalog-topbar__loyalty-badge"><Crown size={9} className="text-surface" strokeWidth={2.5} /></span>}
+              <span className={clsx('catalog-topbar__avatar-initials', level === 'VIP' || level === 'ELITE' ? 'text-brand-gold' : 'text-brand-pink')}>{initials}</span>
+              {(level === 'VIP' || level === 'ELITE') && <span className="catalog-topbar__loyalty-badge"><Crown size={9} className="text-surface" strokeWidth={2.5} /></span>}
               {level === 'PREFERRED' && <span className="catalog-topbar__loyalty-badge"><Star size={9} className="text-surface" strokeWidth={2.5} /></span>}
             </button>
           ) : (

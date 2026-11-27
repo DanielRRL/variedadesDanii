@@ -7,7 +7,7 @@
  *
  * Flow:
  *  1. Order was created with status PENDING.
- *  2. Customer sees payment instructions (Nequi number, Bancolombia account, etc.)
+ *  2. Customer sees Nequi / Bre-B payment instructions.
  *  3. Customer makes the transfer and sends the comprobante (screenshot) via WhatsApp.
  *  4. Admin validates the payment and updates order status from the admin panel.
  *  5. Customer can track order from "Mis Pedidos".
@@ -15,23 +15,25 @@
 
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
-  CheckCircle2, MessageCircle, Smartphone, Banknote,
-  Package, Truck, Store, Copy, Check, Landmark, ArrowLeftRight,
+  CheckCircle2, MessageCircle, Smartphone,
+  Package, Truck, Store, Copy, Check, ArrowLeftRight,
 } from 'lucide-react';
 import { useState } from 'react';
 import { formatCOP } from '../utils/format';
+import { BUSINESS, PAYMENT_LABELS, paymentWhatsappUrl } from '../config/business';
 import { AppBar } from '../components/layout/AppBar';
 import { Seo } from '../components/seo/Seo';
 import styles from './PaymentPendingPage.module.css';
 
-const WA_NUMBER = '573232943624';
-const PAYMENT_DESTINATION = '323 294 3624 · Variedades DANII';
+const PAYMENT_DESTINATION = `${BUSINESS.phone} · ${BUSINESS.name}`;
 
 const PAYMENT_INFO: Record<string, { name: string; detail: string; icon: typeof Smartphone }> = {
-  NEQUI:        { name: 'Nequi',              detail: PAYMENT_DESTINATION, icon: Smartphone },
-  DAVIPLATA:    { name: 'Daviplata',          detail: PAYMENT_DESTINATION, icon: Landmark },
-  BANCOLOMBIA:  { name: 'Bancolombia',        detail: PAYMENT_DESTINATION, icon: Banknote },
-  BREB:         { name: 'Bre-B / Llave',      detail: `Transferencia desde cualquier banco a ${PAYMENT_DESTINATION}`, icon: ArrowLeftRight },
+  NEQUI: { name: 'Nequi', detail: PAYMENT_DESTINATION, icon: Smartphone },
+  BREB: {
+    name: 'Bre-B / Llave',
+    detail: `Transferencia desde cualquier banco a la llave Nequi ${BUSINESS.nequi}`,
+    icon: ArrowLeftRight,
+  },
 };
 
 interface PendingState {
@@ -61,15 +63,13 @@ export default function PaymentPendingPage() {
   const payment = PAYMENT_INFO[paymentMethod] ?? PAYMENT_INFO.NEQUI;
   const PaymentIcon = payment.icon;
 
-  const waMessage = encodeURIComponent(
-    `Hola Variedades DANII! Acabo de realizar mi pedido.\n\n` +
-    `Pedido: ${orderNumber}\n` +
-    `Total: ${formatCOP(total)}\n` +
-    `Método: ${payment.name}\n` +
-    `Entrega: ${deliveryType === 'delivery' ? `Domicilio — ${deliveryAddress}` : 'Recojo en tienda'}\n\n` +
-    `Adjunto mi comprobante de pago.`
-  );
-  const waUrl = `https://wa.me/${WA_NUMBER}?text=${waMessage}`;
+  const waUrl = paymentWhatsappUrl({
+    orderNumber,
+    total,
+    paymentLabel: PAYMENT_LABELS[paymentMethod] ?? payment.name,
+    deliveryType,
+    deliveryAddress,
+  });
 
   const handleCopyOrder = () => {
     navigator.clipboard.writeText(orderNumber).catch(() => {});

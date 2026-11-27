@@ -71,8 +71,15 @@ export default function HomePage() {
     for (const type of CATEGORY_ORDER) map[type] = [];
     for (const p of allProducts) {
       if (p.productType === 'LOTION') {
-        if (p.gender === 'HOMBRE') map['LOTION_HOMBRE'].push(p);
-        else map['LOTION_MUJER'].push(p);
+        if (p.gender === 'HOMBRE') {
+          map['LOTION_HOMBRE'].push(p);
+        } else if (p.gender === 'MUJER') {
+          map['LOTION_MUJER'].push(p);
+        } else {
+          // Unisex se muestra en ambas categorías para no ocultarlo.
+          map['LOTION_MUJER'].push(p);
+          map['LOTION_HOMBRE'].push(p);
+        }
       } else if (map[p.productType]) {
         map[p.productType].push(p);
       }

@@ -67,7 +67,7 @@ export default function AdminKpiCard({
         />
       </svg>
     );
-  }, [trend]);
+  }, [trend, sparklineData]);
 
   return (
     <div className={cn("admin-kpi-card", className)}>

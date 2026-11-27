@@ -20,8 +20,8 @@ const LOGIN_FEATURES: FeatureCard[] = [
   },
   {
     icon: <RefreshCcw size={18} />,
-    title: 'Descuento por devolución',
-    description: 'Devuelve el frasco y ahorra $2.000',
+    title: 'Puntos y gramos',
+    description: 'Acumula beneficios con cada compra',
   },
 ];
 
@@ -138,7 +138,7 @@ export default function LoginPage() {
               : 'tab-buttom--inactive'
           }`}
         >
-          Registrase
+          Regístrate
         </button>
       </div>
 
@@ -262,7 +262,7 @@ export default function LoginPage() {
       <p className="auth-footer">
         ¿No tienes cuenta?{' '}
         <Link to="/register" className="auth-link">
-          Registrate gratis
+          Regístrate gratis
         </Link>
       </p>
     </AuthLayout>

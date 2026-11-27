@@ -47,7 +47,7 @@ function StatsTab({ stats, topPlayers }: { stats: Record<string, number>; topPla
         <StatCard icon={Gem} label="Gramos Emitidos" value={`${Number(stats.totalGramsIssued ?? 0)}g`} sub="Total acumulado" iconVariant="pink" />
         <StatCard icon={Gift} label="Gramos Canjeados" value={`${Number(stats.totalGramsRedeemed ?? 0)}g`} sub="En canjes entregados" iconVariant="gold" />
         <StatCard icon={Clock} label="Fichas Activas" value={Number(stats.activeTokens ?? 0)} sub="Sin jugar aún" iconVariant="green" />
-        <StatCard icon={Gamepad2} label="Juegos Realizados" value={Number(stats.completedGames ?? 0)} sub="Total histórico" iconVariant="blue" />
+        <StatCard icon={Gamepad2} label="Juegos Realizados" value={Number(stats.completedGames ?? 0)} sub="Fichas usadas" iconVariant="blue" />
       </div>
 
       <div className="admin-gamification__players-card">
@@ -289,8 +289,14 @@ export default function AdminGamificationPage() {
   if (isError) return <AdminQueryError />;
 
   const stats = statsRes?.data ?? {};
-  const topPlayers: { name: string; grams: number }[] = stats.topPlayers ?? [];
-  const currentChallenge: WeeklyChallenge | undefined = stats.currentChallenge ?? stats.activeChallenge ?? undefined;
+  const rawTopPlayers: { name?: string; grams?: number; totalGramsWon?: number }[] =
+    stats.topGamePlayers ?? stats.topPlayers ?? [];
+  const topPlayers: { name: string; grams: number }[] = rawTopPlayers.map((p) => ({
+    name: p.name ?? "Desconocido",
+    grams: p.grams ?? p.totalGramsWon ?? 0,
+  }));
+  const currentChallenge: WeeklyChallenge | undefined =
+    stats.weeklyChallenge ?? stats.currentChallenge ?? stats.activeChallenge ?? undefined;
 
   if (isLoading) {
     return <div className="admin-gamification__loading"><div className="admin-gamification__spinner" /></div>;

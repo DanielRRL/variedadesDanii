@@ -60,17 +60,37 @@ export class EssenceRedemptionController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const page  = parseInt(String(req.query.page  ?? "1"),  10);
-      const limit = parseInt(String(req.query.limit ?? "20"), 10);
+      const page  = Math.max(1, parseInt(String(req.query.page  ?? "1"),  10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10) || 20));
+      const requestedStatus =
+        typeof req.query.status === "string" ? req.query.status : undefined;
+      const validStatuses = ["PENDING_DELIVERY", "DELIVERED", "CANCELLED"];
+      const status =
+        requestedStatus && validStatuses.includes(requestedStatus)
+          ? requestedStatus
+          : undefined;
 
-      const { redemptions, total } = await this.essenceRedemptionRepo.findPendingDeliveries(
-        page,
-        limit,
-      );
+      const where = status ? { status: status as any } : undefined;
+      const [redemptions, total] = await Promise.all([
+        prisma.essenceRedemption.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * limit,
+          take: limit,
+          include: { user: { select: { id: true, name: true, email: true } } },
+        }),
+        prisma.essenceRedemption.count({ where }),
+      ]);
 
       res.json({
         success: true,
-        data: { redemptions, total, page, limit },
+        data: {
+          redemptions,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
       });
     } catch (error) {
       next(error);

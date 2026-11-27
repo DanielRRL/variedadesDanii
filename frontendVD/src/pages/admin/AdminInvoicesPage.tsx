@@ -5,10 +5,10 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { RefreshCw, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { useToastStore } from '../../stores/toastStore';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
-import { getAdminInvoices, retryInvoice } from '../../services/api';
+import { getAdminInvoices, getInvoicePdf, retryInvoice } from '../../services/api';
 import { formatCOP } from '../../utils/format';
 import AdminConfirmDialog from '../../components/admin/AdminConfirmDialog';
 import type { AdminInvoice } from '../../types';
@@ -82,6 +82,46 @@ function RetryButton({ orderId, onDone }: { orderId: string; onDone: () => void 
       loading={busy}
     />
   </>
+  );
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PDF download button
+// ─────────────────────────────────────────────────────────────────────────────
+
+function DownloadPdfButton({ orderId, invoiceNumber }: { orderId: string; invoiceNumber?: string }) {
+  const [busy, setBusy] = useState(false);
+  const addToast = useToastStore((s) => s.addToast);
+
+  const handleDownload = async () => {
+    setBusy(true);
+    try {
+      const res = await getInvoicePdf(orderId);
+      const url = URL.createObjectURL(res.data as Blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `factura-${invoiceNumber ?? orderId.slice(-8)}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      addToast('No se pudo descargar el PDF.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      disabled={busy}
+      onClick={handleDownload}
+      className="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold border border-brand-blue text-brand-blue rounded-lg hover:bg-brand-blue/5 transition-colors disabled:opacity-50"
+    >
+      {busy
+        ? <span className="w-3 h-3 border border-t-transparent border-brand-blue rounded-full animate-spin" />
+        : <Download size={11} />}
+      PDF
+    </button>
   );
 }
 
@@ -203,6 +243,7 @@ export default function AdminInvoicesPage() {
 
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
+                          <DownloadPdfButton orderId={inv.orderId} invoiceNumber={inv.invoiceNumber} />
                           {inv.status === 'DRAFT' && (
                             <RetryButton orderId={inv.orderId} onDone={invalidate} />
                           )}

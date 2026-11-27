@@ -212,6 +212,13 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: () => void }
 // ClientSearchDropdown
 // ─────────────────────────────────────────────────────────────────────────────
 
+interface RegisteredClient {
+  id: string;
+  name: string;
+  email: string;
+  gramAccount?: { currentGrams: number };
+}
+
 function ClientSearchDropdown({
   onSelect,
 }: {
@@ -225,14 +232,14 @@ function ClientSearchDropdown({
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: users = [], isFetching } = useQuery({
+  const { data: users = [], isFetching } = useQuery<RegisteredClient[]>({
     queryKey: ['search-clients', debouncedSearch],
     queryFn: async () => {
       const res = await searchRegisteredClients(debouncedSearch);
       const d = res?.data;
-      if (Array.isArray(d)) return d;
-      if (d && Array.isArray(d.users)) return d.users;
-      if (d && Array.isArray(d.data)) return d.data;
+      if (Array.isArray(d)) return d as RegisteredClient[];
+      if (d && Array.isArray(d.users)) return d.users as RegisteredClient[];
+      if (d && Array.isArray(d.data)) return d.data as RegisteredClient[];
       return [];
     },
     enabled: debouncedSearch.length >= 1,
@@ -251,7 +258,7 @@ function ClientSearchDropdown({
       )}
       {users.length > 0 && debouncedSearch.length >= 1 && (
         <div className="admin-sales__client-dropdown">
-          {users.map((u: any) => (
+          {users.map((u) => (
             <button
               key={u.id}
               onClick={() => {
@@ -951,7 +958,10 @@ export default function AdminSalesPage() {
           <p className="admin-sales__error">
             Error: {
               (() => {
-                const err = saleMutation.error as any;
+                const err = saleMutation.error as {
+                  response?: { data?: { message?: string; errors?: { message?: string }[] } };
+                  message?: string;
+                };
                 return err?.response?.data?.message
                   ?? err?.response?.data?.errors?.[0]?.message
                   ?? err?.message

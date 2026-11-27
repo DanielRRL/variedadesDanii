@@ -200,7 +200,7 @@ export default function AdminClientsPage() {
                   <div>
                     <span className="admin-clients__td-loyalty-pts">{u.loyaltyAccount.points} pts</span>
                     <span className="admin-clients__td-loyalty-sep">·</span>
-                    <span className={clsx("admin-clients__td-loyalty-level", `admin-clients__td-loyalty-level--${level === 'VIP' ? 'vip' : level === 'PREFERRED' ? 'preferred' : 'basic'}`)}>
+                    <span className={clsx("admin-clients__td-loyalty-level", `admin-clients__td-loyalty-level--${level === 'VIP' || level === 'ELITE' ? 'vip' : level === 'PREFERRED' ? 'preferred' : 'basic'}`)}>
                       {u.loyaltyAccount.level}
                     </span>
                   </div>

@@ -69,7 +69,6 @@ export default function ProductDetailPage() {
   const [justAdded, setJustAdded] = useState(false);
   const [justShared, setJustShared] = useState(false);
   const [descExpanded, setDescExpanded] = useState(false);
-  const [showAuthSheet, setShowAuthSheet] = useState(false);
   const [favLoading, setFavLoading] = useState(false);
   const isFavorited = useFavoriteStore((s) => s.isFavorited);
   const toggleFavorite = useFavoriteStore((s) => s.toggle);
@@ -103,7 +102,7 @@ export default function ProductDetailPage() {
 
   // ── Favorites ─────────────────────────────────────────────────────────────
   const handleFavorite = async () => {
-    if (!isAuthenticated) { setShowAuthSheet(true); return; }
+    if (!isAuthenticated) { navigate('/login'); return; }
     setFavLoading(true);
     try {
       if (id) await toggleFavorite('product', id);
@@ -135,11 +134,6 @@ export default function ProductDetailPage() {
 
   const handleAdd = () => {
     if (!product || outOfStock) return;
-
-    if (!isAuthenticated) {
-      setShowAuthSheet(true);
-      return;
-    }
 
     addItem(product, quantity);
     setJustAdded(true);
@@ -417,36 +411,6 @@ export default function ProductDetailPage() {
               `Agregar al carrito — ${formatCOP(lineTotal)}`
             )}
           </button>
-        </div>
-      )}
-
-      {/* ── Auth bottom sheet ────────────────────────────────────────────── */}
-      {showAuthSheet && (
-        <div
-          className="pd-auth-sheet__overlay"
-          onClick={() => setShowAuthSheet(false)}
-        >
-          <div
-            className="pd-auth-sheet"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="pd-auth-sheet__handle" />
-            <p className="pd-auth-sheet__title">
-              Para comprar, inicia sesión o regístrate
-            </p>
-            <button
-              onClick={() => navigate('/login')}
-              className="pd-auth-sheet__btn pd-auth-sheet__btn--primary"
-            >
-              Iniciar sesión
-            </button>
-            <button
-              onClick={() => navigate('/register')}
-              className="pd-auth-sheet__btn pd-auth-sheet__btn--outline"
-            >
-              Crear cuenta gratis
-            </button>
-          </div>
         </div>
       )}
 

@@ -9,6 +9,13 @@
 /** 1 fluid ounce in milliliters (exact NIST value). */
 export const OZ_TO_ML = 29.5735;
 
+/** Mililitros de esencia realmente usados por onza (1 oz = 13 ml). */
+export const ESSENCE_ML_PER_OZ: Record<number, number> = { 1: 13, 2: 22, 3: 33 };
+
+export function getEssenceMlForOz(oz: number): number {
+  return ESSENCE_ML_PER_OZ[oz] ?? Math.round(oz * 13);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Global essence pricing
 // ─────────────────────────────────────────────────────────────────────────────

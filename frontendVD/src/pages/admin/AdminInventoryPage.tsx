@@ -19,13 +19,16 @@ const INVENTORY_TABS = [
   { key: 'ACCESSORY', label: 'Accesorios' },
 ];
 
-const MOVEMENT_REASONS: string[] = [
-  'Compra a proveedor', 'Ajuste de inventario', 'Merma / evaporación',
-  'Venta de esencia', 'Devolución', 'Corrección', 'Otro',
+const MOVEMENT_REASONS: { value: string; label: string }[] = [
+  { value: 'PURCHASE', label: 'Compra a proveedor' },
+  { value: 'ADJUSTMENT', label: 'Ajuste / merma / corrección' },
+  { value: 'SALE', label: 'Venta o muestra' },
+  { value: 'RETURN', label: 'Devolución' },
+  { value: 'REFILL', label: 'Relleno' },
 ];
 
 interface MovementForm { type: 'IN' | 'OUT'; ml: string; reason: string; notes: string; }
-const EMPTY_MOVEMENT: MovementForm = { type: 'IN', ml: '', reason: 'Compra a proveedor', notes: '' };
+const EMPTY_MOVEMENT: MovementForm = { type: 'IN', ml: '', reason: 'PURCHASE', notes: '' };
 
 function RegisterMovementModal({ essence, onClose }: { essence: Essence; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -81,7 +84,7 @@ function RegisterMovementModal({ essence, onClose }: { essence: Essence; onClose
           <div className="admin-inventory__form-group">
             <label className="admin-inventory__form-label">Motivo</label>
             <select value={form.reason} onChange={e => set('reason', e.target.value)} className="admin-inventory__form-select">
-              {MOVEMENT_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
+              {MOVEMENT_REASONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
           </div>
           <div className="admin-inventory__form-group">

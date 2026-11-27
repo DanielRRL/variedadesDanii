@@ -12,6 +12,7 @@ export const STATUS_LABELS: Record<string, string> = {
   PAID:      'PAGO CONFIRMADO',
   PREPARING: 'EN PREPARACIÓN',
   READY:     'LISTO PARA ENTREGA',
+  SHIPPED:   'EN CAMINO',
   DELIVERED: 'ENTREGADO',
   CANCELLED: 'CANCELADO',
 };
@@ -21,6 +22,7 @@ export const STATUS_COLORS: Record<string, string> = {
   PAID:      'bg-blue-100 text-blue-700',
   PREPARING: 'bg-yellow-100 text-yellow-700',
   READY:     'bg-green-100 text-green-700',
+  SHIPPED:   'bg-cyan-100 text-cyan-700',
   DELIVERED: 'bg-emerald-100 text-emerald-800',
   CANCELLED: 'bg-red-100 text-red-600',
 };
@@ -35,6 +37,7 @@ export const VALID_TRANSITIONS: Record<string, string[]> = {
   PAID:      ['READY', 'CANCELLED'],
   PREPARING: [],
   READY:     ['DELIVERED'],
+  SHIPPED:   ['DELIVERED'],
   DELIVERED: [],
   CANCELLED: [],
 };

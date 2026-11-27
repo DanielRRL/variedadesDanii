@@ -22,7 +22,7 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key'];
 
-const ACTIVE_STATUSES = new Set(['PENDING', 'PAID', 'READY']);
+const ACTIVE_STATUSES = new Set(['PENDING', 'PAID', 'PREPARING', 'READY', 'SHIPPED']);
 
 function filterOrders(orders: Order[], tab: TabKey): Order[] {
   if (tab === 'all') return orders;

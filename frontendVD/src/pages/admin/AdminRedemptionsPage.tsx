@@ -14,7 +14,7 @@ import { Package, CheckCircle, XCircle, Loader2, X, ChevronLeft, ChevronRight } 
 import clsx from 'clsx';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
 import { useToastStore } from '../../stores/toastStore';
-import { adminGetPendingRedemptions, adminMarkRedemptionDelivered } from '../../services/api';
+import { adminCancelRedemption, adminGetPendingRedemptions, adminMarkRedemptionDelivered } from '../../services/api';
 import type { EssenceRedemption, User } from '../../types';
 import '../../css/AdminRedemptionsPage.css';
 
@@ -93,7 +93,7 @@ export default function AdminRedemptionsPage() {
     e.preventDefault(); if (!cancelTarget || !notes.trim()) return;
     setLoading(true);
     try {
-      await adminMarkRedemptionDelivered(cancelTarget.id, `CANCELADO: ${notes}`);
+      await adminCancelRedemption(cancelTarget.id, notes.trim());
       queryClient.invalidateQueries({ queryKey: ['admin-redemptions'] });
       queryClient.invalidateQueries({ queryKey: ['admin-pending-redemptions-count'] });
       queryClient.invalidateQueries({ queryKey: ['admin-pending-redemptions-dash'] });

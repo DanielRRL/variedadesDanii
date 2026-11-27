@@ -7,7 +7,7 @@ import type { FeatureCard } from '../../components/auth/AuthLayout';
 import '../../css/ForgotPasswordPage.css';
 
 const FEATURES: FeatureCard[] = [
-  { icon: <Mail size={18} />, title: 'Enlace por email', description: 'Válido 30 min · un solo uso' },
+  { icon: <Mail size={18} />, title: 'Enlace por email', description: 'Válido 1 hora · un solo uso' },
   { icon: <ShieldCheck size={18} />, title: 'Sesiones anteriores cerradas', description: 'Para proteger tu cuenta' },
 ];
 

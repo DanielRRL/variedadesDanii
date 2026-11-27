@@ -228,7 +228,7 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
       .set("Authorization", `Bearer ${clientToken}`)
       .send({
         items: [{ productId, quantity: 2 }],
-        paymentMethod: "CASH",
+        paymentMethod: "NEQUI",
       });
     expect(create.status).toBe(201);
     const cancelOrderId = create.body.data.order.id;
@@ -328,7 +328,12 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
       (await request(app).get(`/api/inventory/essence/${tempEssence.id}/stock`).set(auth)).body.data.stockMl,
     ).toBe(85);
 
-    expect((await request(app).get("/api/users").set(auth)).status).toBe(200);
+    const usersResponse = await request(app).get("/api/users").set(auth);
+    expect(usersResponse.status).toBe(200);
+    expect(usersResponse.body.data.totalPages).toBeGreaterThanOrEqual(1);
+    const listedClient = usersResponse.body.data.users.find((u: { id: string }) => u.id === clientUserId);
+    expect(listedClient.loyaltyAccount).toBeTruthy();
+    expect(typeof listedClient.gramAccount.totalEarned).toBe("number");
     expect((await request(app).get(`/api/users/${clientUserId}`).set(clientAuth)).status).toBe(200);
     const tamper = await request(app)
       .put(`/api/users/${clientUserId}`)
@@ -343,8 +348,15 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     expect((await request(app).get("/api/admin/dashboard").set(auth)).status).toBe(200);
     expect((await request(app).get("/api/admin/reports/top-products").set(auth)).status).toBe(200);
     expect((await request(app).get("/api/admin/reports/low-stock").set(auth)).status).toBe(200);
-    expect((await request(app).get("/api/admin/gamification/stats").set(auth)).status).toBe(200);
-    expect((await request(app).get(`/api/admin/clients/${clientUserId}/history`).set(auth)).status).toBe(200);
+    const gamificationStats = await request(app).get("/api/admin/gamification/stats").set(auth);
+    expect(gamificationStats.status).toBe(200);
+    expect(typeof gamificationStats.body.data.completedGames).toBe("number");
+    expect(typeof gamificationStats.body.data.activeAccounts).toBe("number");
+    expect(Array.isArray(gamificationStats.body.data.topGamePlayers)).toBe(true);
+    const clientHistory = await request(app).get(`/api/admin/clients/${clientUserId}/history`).set(auth);
+    expect(clientHistory.status).toBe(200);
+    expect(Array.isArray(clientHistory.body.data.gramTransactions)).toBe(true);
+    expect(clientHistory.body.data.loyaltyAccount).toBeTruthy();
     const range = `from=${new Date(Date.now() - 86400000).toISOString()}&to=${new Date(Date.now() + 86400000).toISOString()}`;
     expect((await request(app).get(`/api/admin/reports/daily-sales?${range}`).set(auth)).status).toBe(200);
     expect((await request(app).get(`/api/admin/reports/sales-by-type?${range}`).set(auth)).status).toBe(200);
@@ -452,7 +464,7 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     const create = await request(app)
       .post("/api/orders")
       .set(clientAuth)
-      .send({ items: [{ productId, quantity: 1 }], paymentMethod: "CASH" });
+      .send({ items: [{ productId, quantity: 1 }], paymentMethod: "NEQUI" });
     const challengeOrderId = create.body.data.order.id;
     const challengePaymentId = create.body.data.order.payment.id;
 
@@ -548,6 +560,8 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
 
     expect((await request(app).get("/api/redemptions/my").set(clientAuth)).status).toBe(200);
     const pendingRedemptions = await request(app).get("/api/admin/redemptions").set(auth);
+    expect(pendingRedemptions.body.data.totalPages).toBeGreaterThanOrEqual(1);
+    expect(pendingRedemptions.body.data.redemptions[0].user).toBeTruthy();
     const redemption = pendingRedemptions.body.data.redemptions[0];
     expect(
       (await request(app).patch(`/api/admin/redemptions/${redemption.id}/deliver`).set(auth).send({ notes: "entregado" })).status,
@@ -561,7 +575,7 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     const pendingOrder = await request(app)
       .post("/api/orders")
       .set(clientAuth)
-      .send({ items: [{ productId, quantity: 1 }], paymentMethod: "CASH" });
+      .send({ items: [{ productId, quantity: 1 }], paymentMethod: "NEQUI" });
     const pendingOrderId = pendingOrder.body.data.order.id;
     expect(
       (await request(app).post("/api/loyalty/redeem").set(clientAuth).send({

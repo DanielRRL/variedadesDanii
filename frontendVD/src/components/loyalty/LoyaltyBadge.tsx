@@ -66,6 +66,13 @@ const CONFIG: Record<LoyaltyAccount['level'], BadgeConfig> = {
     Icon:      Crown,
     iconClass: 'text-brand-gold fill-brand-gold',
   },
+  ELITE: {
+    label:     'ELITE',
+    pillClass: 'bg-brand-pink/15 border border-brand-pink/50',
+    textClass: 'text-brand-pink font-semibold',
+    Icon:      Crown,
+    iconClass: 'text-brand-pink fill-brand-pink',
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

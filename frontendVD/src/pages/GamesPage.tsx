@@ -39,19 +39,30 @@ import '../css/GamesPage.css';
 
 const PARTICLE_COLORS = ['#D81B60', '#F9A825', '#00E5FF', '#76FF03', '#FF6F91', '#E040FB'];
 
+/** Deterministic PRNG so particle layouts stay pure across renders. */
+function createRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function FloatingParticles({ count = 20 }: { count?: number }) {
-  const particles = useMemo(
-    () =>
-      Array.from({ length: count }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 3 + Math.random() * 6,
-        color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-        delay: Math.random() * 8,
-        duration: 8 + Math.random() * 12,
-      })),
-    [count],
-  );
+  const particles = useMemo(() => {
+    const random = createRandom(0x1a2b3c4d);
+    return Array.from({ length: count }, (_, i) => ({
+      id: i,
+      left: random() * 100,
+      size: 3 + random() * 6,
+      color: PARTICLE_COLORS[Math.floor(random() * PARTICLE_COLORS.length)],
+      delay: random() * 8,
+      duration: 8 + random() * 12,
+    }));
+  }, [count]);
 
   return (
     <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
@@ -81,18 +92,17 @@ function FloatingParticles({ count = 20 }: { count?: number }) {
 const CONFETTI_COLORS = ['#D81B60', '#F9A825', '#00E5FF', '#76FF03', '#FF6F91', '#FFC75F', '#E040FB'];
 
 function Confetti() {
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 60 }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        size: 6 + Math.random() * 10,
-        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
-        delay: Math.random() * 1.5,
-        duration: 2 + Math.random() * 2,
-      })),
-    [],
-  );
+  const particles = useMemo(() => {
+    const random = createRandom(0x5e6f7a8b);
+    return Array.from({ length: 60 }, (_, i) => ({
+      id: i,
+      left: random() * 100,
+      size: 6 + random() * 10,
+      color: CONFETTI_COLORS[Math.floor(random() * CONFETTI_COLORS.length)],
+      delay: random() * 1.5,
+      duration: 2 + random() * 2,
+    }));
+  }, []);
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[60]">
@@ -128,8 +138,6 @@ interface ResultModalProps {
 }
 
 function ResultModal({ gramsWon, newBalance, ozCompleted, onClose, onGoToGrams }: ResultModalProps) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => { setVisible(true); }, []);
   useEffect(() => {
     const t = setTimeout(onClose, 10000);
     return () => clearTimeout(t);
@@ -141,7 +149,7 @@ function ResultModal({ gramsWon, newBalance, ozCompleted, onClose, onGoToGrams }
       <div
         className={clsx(
           'relative w-[90%] max-w-sm rounded-3xl p-6 text-center transition-all duration-500',
-          visible ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
+          'scale-100 opacity-100',
         )}
         style={{
           background: 'linear-gradient(135deg, #1a0a2e 0%, #0d0d1a 50%, #1a0a2e 100%)',
@@ -1083,15 +1091,23 @@ export default function GamesPage() {
   });
 
   const rawTokens = tokensRes?.data?.pendingTokens ?? tokensRes?.data;
-  const pendingTokens: GameToken[] = Array.isArray(rawTokens) ? rawTokens : [];
-  const challenge: WeeklyChallenge | null = challengeRes?.data?.challenge ?? challengeRes?.data ?? null;
+  const pendingTokens: GameToken[] = useMemo(
+    () => (Array.isArray(rawTokens) ? rawTokens : []),
+    [rawTokens],
+  );
+  const challengeBody = challengeRes?.data;
+  const challenge: WeeklyChallenge | null = challengeBody?.challenge
+    ? { ...challengeBody.challenge, myProgress: challengeBody.progress ?? undefined }
+    : challengeBody && typeof challengeBody === "object" && "id" in challengeBody
+      ? (challengeBody as WeeklyChallenge)
+      : null;
   const gramBalance: number = gramRes?.data?.account?.currentGrams ?? gramRes?.data?.currentGrams ?? 0;
 
   const [pageState, setPageState] = useState<PageState>('idle');
   const [result, setResult] = useState<{ gramsWon: number; newBalance: number; ozCompleted: boolean } | null>(null);
   const gameSelectorRef = useRef<HTMLDivElement>(null);
 
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const expiringTokens = pendingTokens.filter(
     (t) => new Date(t.expiresAt).getTime() - now < 12 * 60 * 60 * 1000,
   );

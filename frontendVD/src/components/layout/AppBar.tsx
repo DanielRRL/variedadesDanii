@@ -58,12 +58,12 @@ export interface AppBarProps {
  * upgrading feels like a visible reward.
  */
 function LoyaltyIndicator({ level }: { level: string | undefined }) {
-  if (level === 'VIP') {
+  if (level === 'VIP' || level === 'ELITE') {
     return (
       <span
         className="app-bar__loyalty-badge"
-        title="Cliente VIP"
-        aria-label="Nivel VIP"
+        title={level === "ELITE" ? "Cliente Elite" : "Cliente VIP"}
+        aria-label={level === "ELITE" ? "Nivel Elite" : "Nivel VIP"}
       >
         <Crown size={9} strokeWidth={2.5} />
       </span>

@@ -37,7 +37,7 @@ export function useSectionIntersection(
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [options]);
 
   return { ref: addRef };
 }

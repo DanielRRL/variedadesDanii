@@ -1,6 +1,7 @@
 /**
  * AdminSkeleton — Loading skeleton primitives for dashboards and tables.
  */
+/* eslint-disable react-refresh/only-export-components */
 
 import "../../css/AdminSkeleton.css";
 

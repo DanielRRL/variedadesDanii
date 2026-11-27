@@ -1,12 +1,13 @@
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  CheckCircle, Clock, Receipt, Star, XCircle, CreditCard,
+  CheckCircle, Clock, Receipt, Star, XCircle, CreditCard, Download, MapPin,
 } from 'lucide-react';
 import { AppBar } from '../../components/layout/AppBar';
 import { BottomTabBar } from '../../components/layout/BottomTabBar';
 import { Seo } from '../../components/seo/Seo';
-import { getOrderById, getOrderHistory } from '../../services/api';
+import { getInvoicePdf, getOrderById, getOrderHistory } from '../../services/api';
 import { STATUS_LABELS } from '../admin/adminShared';
 import type { Order, OrderStatusHistory } from '../../types';
 import styles from './OrderDetailPage.module.css';
@@ -55,7 +56,7 @@ function StatusTimeline({
   history: OrderStatusHistory[];
 }) {
   if (order.status === 'CANCELLED') {
-    const cancelEntry = history.find((h) => h.status === 'CANCELLED');
+    const cancelEntry = history.find((h) => h.toStatus === 'CANCELLED');
     return (
       <div className={styles.cancelCard}>
         <XCircle size={20} className={styles.cancelIcon} />
@@ -82,7 +83,7 @@ function StatusTimeline({
           const isCompleted = idx < currentIndex;
           const isCurrent = idx === currentIndex;
           const isLast = idx === ORDER_STEPS.length - 1;
-          const historyEntry = history.find((h) => h.status === step);
+          const historyEntry = history.find((h) => h.toStatus === step);
 
           return (
             <li key={step} className={styles.stepRow}>
@@ -144,6 +145,8 @@ function StatusTimeline({
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [invoiceError, setInvoiceError] = useState('');
 
   const {
     data: order,
@@ -168,6 +171,25 @@ export default function OrderDetailPage() {
     },
     enabled: !!id,
   });
+
+  const handleDownloadInvoice = async () => {
+    if (!order) return;
+    setDownloadingInvoice(true);
+    setInvoiceError('');
+    try {
+      const res = await getInvoicePdf(order.id);
+      const url = URL.createObjectURL(res.data as Blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `factura-${order.invoiceNumber ?? order.orderNumber}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setInvoiceError('No se pudo descargar la factura. Intenta de nuevo.');
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  };
 
   return (
     <div className={styles.page}>
@@ -269,7 +291,8 @@ export default function OrderDetailPage() {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p className={styles.itemName}>{item.itemName || item.product?.name || "Producto"}</p>
                       <p className={styles.itemMeta}>
-                        x{item.quantity} \u00b7 {formatCOP(item.unitPrice)} c/u
+                        x{item.quantity} · {formatCOP(item.unitPrice)} c/u
+                        {item.oz ? ` · ${item.oz} oz` : ""}
                       </p>
                     </div>
                     <p className={styles.itemSubtotal}>{formatCOP(item.subtotal)}</p>
@@ -289,12 +312,61 @@ export default function OrderDetailPage() {
                   <span>Subtotal</span>
                   <span>{formatCOP(order.subtotal)}</span>
                 </div>
+                {order.discount > 0 && (
+                  <div className={styles.totalsRow}>
+                    <span>Descuento</span>
+                    <span>-{formatCOP(order.discount)}</span>
+                  </div>
+                )}
+                {(order.deliveryFee ?? 0) > 0 && (
+                  <div className={styles.totalsRow}>
+                    <span>Domicilio</span>
+                    <span>+{formatCOP(order.deliveryFee ?? 0)}</span>
+                  </div>
+                )}
+                <div className={styles.totalsRow}>
+                  <span>Método de pago</span>
+                  <span>{order.payment?.method === "BREB" ? "Bre-B" : order.payment?.method === "NEQUI" ? "Nequi" : order.paymentMethod}</span>
+                </div>
                 <div className={styles.totalsDivider}>
                   <span>Total</span>
                   <span className={styles.totalsValue}>{formatCOP(order.total)}</span>
                 </div>
               </div>
             </div>
+
+            {(order.deliveryType || order.deliveryAddress) && (
+              <div className={styles.totalsCard}>
+                <p className={styles.sectionTitle}>
+                  <MapPin size={15} className={styles.sectionIcon} />
+                  {order.deliveryType === "DELIVERY" ? "Entrega a domicilio" : "Recoger en tienda"}
+                </p>
+                <p className={styles.itemMeta}>
+                  {order.deliveryType === "DELIVERY"
+                    ? order.deliveryAddress
+                    : "Calle 18 #15-26, San Andresito, Centro Comercial Popular, Local 1, Armenia, Quindío"}
+                </p>
+              </div>
+            )}
+
+            {order.invoiceNumber && (
+              <div className={styles.totalsCard}>
+                <p className={styles.sectionTitle}>
+                  <Receipt size={15} className={styles.sectionIcon} />
+                  Factura {order.invoiceNumber}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoice}
+                  disabled={downloadingInvoice}
+                  className={styles.retryBtn}
+                  style={{ marginTop: "0.75rem" }}
+                >
+                  <Download size={15} /> {downloadingInvoice ? "Generando..." : "Descargar factura PDF"}
+                </button>
+                {invoiceError && <p className={styles.itemMeta}>{invoiceError}</p>}
+              </div>
+            )}
           </div>
         )}
       </main>

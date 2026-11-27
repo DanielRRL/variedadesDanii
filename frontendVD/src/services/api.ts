@@ -106,7 +106,7 @@ api.interceptors.response.use(
       // Ignore 401 from auth endpoints (login, register, etc.) — those are
       // credential errors, not session expiration.
       const url = error.config?.url ?? '';
-      if (!url.includes('/api/auth/') && !url.includes('/api/favorites')) {
+      if (!url.includes('/api/auth/')) {
         localStorage.removeItem('danii_auth');
         if (!window.location.pathname.startsWith('/login')) {
           useToastStore.getState().addToast('Sesion expirada. Inicia sesion nuevamente.', 'warning');
@@ -305,6 +305,19 @@ export const getProductById = (id: string) =>
 export const createOrder = (data: CreateOrderInput) =>
   api.post('/api/orders', data);
 
+/** Cotiza la orden en el backend (precio, descuentos y domicilio). */
+export const quoteOrder = (data: {
+  items: Array<{
+    productId?: string;
+    essenceId?: string;
+    quantity: number;
+    oz?: number;
+  }>;
+  deliveryType?: 'PICKUP' | 'DELIVERY';
+  deliveryAddress?: string;
+  pointsToRedeem?: number;
+}) => api.post('/api/orders/quote', data);
+
 /**
  * List all orders belonging to the authenticated user.
  * GET /api/orders/my-orders
@@ -419,6 +432,8 @@ export const downloadSalesCSV = (params?: { from?: string; to?: string }) =>
 export const getAdminOrders = (params?: {
   status?: string;
   search?: string;
+  from?: string;
+  to?: string;
   page?: number;
   limit?: number;
 }) => api.get('/api/orders', { params });
@@ -651,6 +666,13 @@ export const adminGetPendingRedemptions = (page = 1, status?: string) =>
  */
 export const adminMarkRedemptionDelivered = (id: string, notes?: string) =>
   api.patch(`/api/admin/redemptions/${id}/deliver`, { notes });
+
+/**
+ * PATCH /api/admin/redemptions/:id/cancel
+ * Cancels a redemption and returns the grams to the client.
+ */
+export const adminCancelRedemption = (id: string, reason: string) =>
+  api.patch(`/api/admin/redemptions/${id}/cancel`, { reason });
 
 /**
  * POST /api/admin/grams/adjust

@@ -88,13 +88,13 @@ function RedeemModal({ currentGrams, onClose, onSuccess }: RedeemModalProps) {
 
   const { data: essRes } = useQuery({
     queryKey: ['essences-active'],
-    queryFn: () => getEssences(),
+    queryFn: () => getEssences({ limit: 200 }),
     staleTime: 5 * 60 * 1000,
   });
 
   const essences: Essence[] = useMemo(() => {
     const raw = essRes?.data?.essences ?? essRes?.data ?? [];
-    return Array.isArray(raw) ? raw.filter((e: Essence) => e.isActive) : [];
+    return Array.isArray(raw) ? raw.filter((e: Essence) => e.active !== false) : [];
   }, [essRes]);
 
   const ozPreview = (grams / 13).toFixed(2);
@@ -282,6 +282,9 @@ const SOURCE_ICON: Record<string, { Icon: React.ElementType; variant: string }> 
   ESSENCE_OZ_BONUS:  { Icon: Star,            variant: 'gold' },
   GAME_ROULETTE:     { Icon: Gem,             variant: 'gold' },
   GAME_PUZZLE:       { Icon: Gamepad2,        variant: 'blue' },
+  GAME_MEMORY:       { Icon: Gamepad2,        variant: 'blue' },
+  GAME_SCRATCH:      { Icon: Gem,             variant: 'gold' },
+  GAME_DICE:         { Icon: Gamepad2,        variant: 'blue' },
   WEEKLY_CHALLENGE:  { Icon: Trophy,          variant: 'gold' },
   MONTHLY_RANKING:   { Icon: Star,            variant: 'gold' },
   ADMIN_ADJUSTMENT:  { Icon: Settings,        variant: 'gray' },
@@ -302,7 +305,12 @@ export default function MyGramsPage() {
   const queryClient = useQueryClient();
 
   // ── Data ────────────────────────────────────────────────────────────────
-  const { data: accountRes, isLoading: accountLoading } = useQuery({
+  const {
+    data: accountRes,
+    isLoading: accountLoading,
+    isError: accountError,
+    refetch: refetchAccount,
+  } = useQuery({
     queryKey: queryKeys.gramAccount,
     queryFn: getMyGramAccount,
     staleTime: 60_000,
@@ -324,7 +332,7 @@ export default function MyGramsPage() {
   const currentGrams: number = account?.currentGrams ?? 0;
   const totalEarned: number = account?.totalEarned ?? 0;
   const totalPurchases: number = account?.totalPurchases ?? 0;
-  const canRedeem: boolean = account?.canRedeem ?? false;
+  const canRedeem: boolean = accountRes?.data?.canRedeem ?? false;
   const totalRedeemed: number = account?.totalRedeemed ?? 0;
 
   const transactionsRaw = historyRes?.data?.transactions ?? historyRes?.data;
@@ -349,6 +357,14 @@ export default function MyGramsPage() {
       <Seo title="Mis gramos | Variedades DANII" description="Consulta tu billetera de gramos, historial y canjes." noindex />
       <h1 className="sr-only">Mis gramos</h1>
       <AppBar title="Mis Gramos" showBack variant='catalog' />
+      {accountError && (
+        <div className="grams-tx__empty" role="alert">
+          No pudimos cargar tu billetera.{' '}
+          <button type="button" onClick={() => refetchAccount()} className="text-brand-pink underline">
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {/* ── SECTION 1 — Gram balance hero ──────────────────────────────── */}
       <div className="grams-hero">
@@ -488,16 +504,6 @@ export default function MyGramsPage() {
                 <Trophy size={18} className="grams-howto__item-icon grams-howto__item-icon--gold" />
                 <p className="grams-howto__item-text">+Xg completando el reto semanal</p>
               </div>
-              <div className="grams-howto__item">
-                <Star size={18} className="grams-howto__item-icon grams-howto__item-icon--gold" />
-                <p className="grams-howto__item-text">+Xg al estar en el top 10 mensual</p>
-              </div>
-              {totalRedeemed > 0 && (
-                <div className="grams-howto__item">
-                  <Gem size={18} className="grams-howto__item-icon grams-howto__item-icon--amber" />
-                  <p className="grams-howto__item-text">Al recargar una esencia canjeada también acumulas gramos</p>
-                </div>
-              )}
             </div>
           </div>
         </div>

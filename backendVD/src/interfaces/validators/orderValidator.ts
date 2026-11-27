@@ -65,7 +65,7 @@ export const createOrderValidator = [
   body("paymentMethod")
     .notEmpty()
     .withMessage("paymentMethod is required")
-    .isIn(["NEQUI", "DAVIPLATA", "BANCOLOMBIA", "BREB", "CASH", "TRANSFERENCIA"])
+    .isIn(["NEQUI", "BREB"])
     .withMessage("Invalid payment method"),
   body("type")
     .optional()

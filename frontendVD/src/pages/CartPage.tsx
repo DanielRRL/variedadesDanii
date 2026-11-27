@@ -1,35 +1,37 @@
 /**
  * CartPage.tsx — Shopping cart, order configuration, and checkout.
  *
- * Route: /carrito (ProtectedRoute — requires authentication)
+ * Route: /carrito (public; checkout requires login)
  * Backend:
- *   POST /api/orders               — creates the order
- *   POST /api/loyalty/apply-referral — validates referral code
+ *   POST /api/orders/quote — authoritative prices, discount and delivery fee
+ *   POST /api/orders       — creates the order
  *
  * Sections:
  *  1. Empty cart state
  *  2. Cart items list with quantity steppers
  *  3. Gram preview card
- *  4. Order summary (subtotal, delivery, referral discount, total)
- *  5. Referral code input
- *  6. Delivery type (pickup / domicilio)
- *  7. Payment method (Nequi / Bancolombia / Bre-B)
- *  8. Confirm button + security note (sticky)
+ *  4. Order summary (subtotal, discount, delivery, total)
+ *  5. Delivery type (pickup / domicilio)
+ *  6. Payment method (Nequi / Bre-B)
+ *  7. Confirm button + security note (sticky)
  */
 
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Trash2, Truck, Store, Smartphone, Banknote, Landmark, ArrowLeftRight,
+  Trash2, Truck, Store, Smartphone, ArrowLeftRight,
   Lock, MapPin, Minus, Plus, ShoppingBag,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useCartStore } from '../stores/cartStore';
-import { createOrder, getProducts } from '../services/api';
+import { cartItemLineId, useCartStore } from '../stores/cartStore';
+import { createOrder, getEssences, getProducts, quoteOrder } from '../services/api';
+import { ONLINE_PAYMENT_METHODS } from '../config/business';
 import { queryKeys } from '../services/queryKeys';
-import type { CartItem, Order, Product } from '../types';
+import type { CartItem, Product, Essence } from '../types';
 import { formatCOP } from '../utils/format';
+import { useAuthStore } from '../stores/authStore';
+import { getEssenceMlForOz } from '../utils/priceCalculator';
 import { getImageSrc } from '../utils/imageUtils';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
@@ -87,6 +89,9 @@ function CartItemRow({ item, onUpdateQty, onRemove, isOutOfStock }: CartItemRowP
           <span className="cart-item__type-badge">
             {PRODUCT_TYPE_LABELS[item.productType] ?? item.productType}
           </span>
+          {item.essenceId && item.oz ? (
+            <span className="cart-item__type-badge">{item.oz} oz</span>
+          ) : null}
           {isOutOfStock && (
             <span className="cart-item__out-of-stock-badge">Agotado</span>
           )}
@@ -136,6 +141,7 @@ function CartItemRow({ item, onUpdateQty, onRemove, isOutOfStock }: CartItemRowP
 
 export default function CartPage() {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   // ── Cart store ─────────────────────────────────────────────────────────────
   const items            = useCartStore((s) => s.items);
@@ -159,6 +165,16 @@ export default function CartPage() {
     return Array.isArray(body) ? body : (body?.products ?? []);
   }, [productsRes]);
 
+  const { data: essencesRes } = useQuery({
+    queryKey: ['cart-essences'],
+    queryFn: () => getEssences({ limit: 200 }),
+    staleTime: 60_000,
+  });
+  const allEssences: Essence[] = useMemo(() => {
+    const body = essencesRes?.data;
+    return Array.isArray(body) ? body : (body?.essences ?? []);
+  }, [essencesRes]);
+
   // ── Local UI state ─────────────────────────────────────────────────────────
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [isSubmitting, setIsSubmitting]       = useState(false);
@@ -168,27 +184,85 @@ export default function CartPage() {
 
   const deliveryFee = deliveryType === 'delivery' ? DELIVERY_FEE : 0;
 
-  const finalTotal = subtotal + deliveryFee;
+  const outOfStockLines = useMemo(() => {
+    const productStock = new Map(allProducts.map((p) => [p.id, p.stockUnits]));
+    const essenceStock = new Map(
+      allEssences.map((e) => [e.id, e.currentStockMl ?? 0]),
+    );
+    const out = new Set<string>();
 
-  const outOfStockIds = useMemo(() => {
-    if (!allProducts.length) return new Set<string>();
-    const stockMap = new Map<string, number>();
-    for (const p of allProducts) stockMap.set(p.id, p.stockUnits);
-    return new Set(items.filter(i => (stockMap.get(i.productId) ?? 0) <= 0).map(i => i.productId));
-  }, [items, allProducts]);
+    for (const item of items) {
+      if (item.essenceId) {
+        const requiredMl = getEssenceMlForOz(item.oz ?? 1) * item.quantity;
+        if ((essenceStock.get(item.essenceId) ?? 0) < requiredMl) {
+          out.add(cartItemLineId(item));
+        }
+      } else if ((productStock.get(item.productId) ?? 0) < item.quantity) {
+        out.add(cartItemLineId(item));
+      }
+    }
+    return out;
+  }, [items, allProducts, allEssences]);
+
+  const quoteItems = useMemo(
+    () =>
+      items.map((item) =>
+        item.essenceId
+          ? { essenceId: item.essenceId, oz: item.oz, quantity: item.quantity }
+          : { productId: item.productId, quantity: item.quantity },
+      ),
+    [items],
+  );
+
+  const canQuote =
+    items.length > 0 &&
+    (deliveryType !== 'delivery' || deliveryAddress.trim().length >= 10);
+
+  const { data: quoteRes, isError: quoteError } = useQuery({
+    queryKey: ['cart-quote', quoteItems, deliveryType, deliveryAddress, isAuthenticated],
+    queryFn: () =>
+      quoteOrder({
+        items: quoteItems,
+        deliveryType: deliveryType === 'delivery' ? 'DELIVERY' : 'PICKUP',
+        deliveryAddress:
+          deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
+      }),
+    enabled: canQuote,
+    staleTime: 30_000,
+  });
+
+  const quote = quoteRes?.data as
+    | {
+        subtotal: number;
+        discount: number;
+        deliveryFee: number;
+        total: number;
+      }
+    | undefined;
+
+  const displaySubtotal = quote?.subtotal ?? subtotal;
+  const displayDelivery = quote?.deliveryFee ?? deliveryFee;
+  const displayDiscount = quote?.discount ?? 0;
+  const finalTotal = quote?.total ?? subtotal + deliveryFee;
 
   // Determine why the button is disabled
   const disabledReason = useMemo(() => {
     if (items.length === 0) return '';
+    if (outOfStockLines.size > 0) return 'Hay productos sin stock. Ajusta el carrito.';
+    if (!isAuthenticated) return 'Inicia sesión para completar tu compra';
     if (!paymentMethod) return 'Selecciona un método de pago';
-    if (deliveryType === 'delivery' && deliveryAddress.trim().length < 10) return 'Ingresa tu dirección de entrega';
+    if (deliveryType === 'delivery' && deliveryAddress.trim().length < 10) {
+      return 'Ingresa tu dirección de entrega';
+    }
+    if (quoteError) return 'No pudimos cotizar el pedido. Revisa tu conexión.';
     return '';
-  }, [items.length, paymentMethod, deliveryType, deliveryAddress]);
+  }, [items.length, isAuthenticated, outOfStockLines, paymentMethod, deliveryType, deliveryAddress, quoteError]);
 
   const canSubmit = items.length > 0 && !disabledReason && !isSubmitting;
 
   // ── Order submission ───────────────────────────────────────────────────────
   const handleSubmit = async () => {
+    if (!paymentMethod) return;
     setErrorMsg('');
     setIsSubmitting(true);
     try {
@@ -198,7 +272,7 @@ export default function CartPage() {
             ? { essenceId: item.essenceId, oz: item.oz, quantity: item.quantity }
             : { productId: item.productId, quantity: item.quantity },
         ),
-        paymentMethod: paymentMethod as Order['paymentMethod'],
+        paymentMethod,
         type: 'ONLINE',
         deliveryType: deliveryType === 'delivery' ? 'DELIVERY' : 'PICKUP',
         deliveryAddress:
@@ -209,8 +283,11 @@ export default function CartPage() {
             : undefined,
       });
 
-      const order: { id: string; orderNumber: string } =
-        orderRes.data?.order ?? orderRes.data;
+      const order: {
+        id: string;
+        orderNumber: string;
+        total: number;
+      } = orderRes.data?.order ?? orderRes.data;
       const orderId = order.id;
       const orderNumber = order.orderNumber ?? '';
 
@@ -220,7 +297,7 @@ export default function CartPage() {
         state: {
           orderId,
           orderNumber,
-          total: finalTotal,
+          total: order.total ?? finalTotal,
           paymentMethod,
           deliveryType,
           deliveryAddress: deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
@@ -278,28 +355,40 @@ export default function CartPage() {
 
         {/* ── SECTION 2 — Items list ───────────────────────────────────────── */}
         <div className="cart-items">
-          {items.map((item) => (
-            <CartItemRow
-              key={item.productId}
-              item={item}
-              onUpdateQty={(qty) => updateQuantity(item.productId, qty)}
-              onRemove={() => removeItem(item.productId)}
-              isOutOfStock={outOfStockIds.has(item.productId)}
-            />
-          ))}
+          {items.map((item) => {
+            const lineId = cartItemLineId(item);
+            return (
+              <CartItemRow
+                key={lineId}
+                item={item}
+                onUpdateQty={(qty) => updateQuantity(lineId, qty)}
+                onRemove={() => removeItem(lineId)}
+                isOutOfStock={outOfStockLines.has(lineId)}
+              />
+            );
+          })}
         </div>
 
         {/* ── SECTION 4 — Order summary ────────────────────────────────────── */}
         <div className="cart-summary">
           <div className="cart-summary__row">
             <span className="cart-summary__row-label">Subtotal</span>
-            <span className="cart-summary__row-value">{formatCOP(subtotal)}</span>
+            <span className="cart-summary__row-value">{formatCOP(displaySubtotal)}</span>
           </div>
+
+          {displayDiscount > 0 && (
+            <div className="cart-summary__row">
+              <span className="cart-summary__row-label">Descuento</span>
+              <span className="cart-summary__row-value" style={{ color: 'var(--color-brand-pink)' }}>
+                -{formatCOP(displayDiscount)}
+              </span>
+            </div>
+          )}
 
           <div className="cart-summary__row">
             <span className="cart-summary__row-label">Domicilio</span>
-            <span className={clsx('cart-summary__row-value', deliveryFee === 0 && 'cart-summary__row-value--free')}>
-              {deliveryFee > 0 ? `+${formatCOP(deliveryFee)}` : 'Gratis (recoger en tienda)'}
+            <span className={clsx('cart-summary__row-value', displayDelivery === 0 && 'cart-summary__row-value--free')}>
+              {displayDelivery > 0 ? `+${formatCOP(displayDelivery)}` : 'Gratis (recoger en tienda)'}
             </span>
           </div>
 
@@ -360,79 +449,33 @@ export default function CartPage() {
         <div className="cart-payment">
           <h3 className="cart-payment__title">¿Cómo vas a pagar?</h3>
 
-          {/* NEQUI */}
-          <button
-            onClick={() => setPaymentMethod('NEQUI')}
-            className={clsx(
-              'cart-payment__method',
-              paymentMethod === 'NEQUI' && 'cart-payment__method--active',
-            )}
-          >
-            <div className="cart-payment__method-inner">
-              <Smartphone size={20} className="cart-payment__method-icon" />
-              <div>
-                <p className="cart-payment__method-label">Nequi</p>
-                <p className="cart-payment__method-desc">Pago instantáneo</p>
-              </div>
-            </div>
-          </button>
-
-          {/* DAVIPLATA */}
-          <button
-            onClick={() => setPaymentMethod('DAVIPLATA')}
-            className={clsx(
-              'cart-payment__method',
-              paymentMethod === 'DAVIPLATA' && 'cart-payment__method--active',
-            )}
-          >
-            <div className="cart-payment__method-inner">
-              <Landmark size={20} className="cart-payment__method-icon" />
-              <div>
-                <p className="cart-payment__method-label">Daviplata</p>
-                <p className="cart-payment__method-desc">Desde Daviplata</p>
-              </div>
-            </div>
-          </button>
-
-          {/* BANCOLOMBIA */}
-          <button
-            onClick={() => setPaymentMethod('BANCOLOMBIA')}
-            className={clsx(
-              'cart-payment__method',
-              paymentMethod === 'BANCOLOMBIA' && 'cart-payment__method--active',
-            )}
-          >
-            <div className="cart-payment__method-inner">
-              <Banknote size={20} className="cart-payment__method-icon" />
-              <div>
-                <p className="cart-payment__method-label">Bancolombia</p>
-                <p className="cart-payment__method-desc">Transferencia inmediata</p>
-              </div>
-            </div>
-          </button>
-
-          {/* BRE-B (Llave) */}
-          <button
-            onClick={() => setPaymentMethod('BREB')}
-            className={clsx(
-              'cart-payment__method',
-              paymentMethod === 'BREB' && 'cart-payment__method--active',
-            )}
-          >
-            <div className="cart-payment__method-inner">
-              <ArrowLeftRight size={20} className="cart-payment__method-icon" />
-              <div>
-                <p className="cart-payment__method-label">Bre-B / Llave</p>
-                <p className="cart-payment__method-desc">Desde otro banco</p>
-              </div>
-            </div>
-          </button>
+          {ONLINE_PAYMENT_METHODS.map((method) => {
+            const Icon = method.value === 'NEQUI' ? Smartphone : ArrowLeftRight;
+            return (
+              <button
+                key={method.value}
+                onClick={() => setPaymentMethod(method.value)}
+                className={clsx(
+                  'cart-payment__method',
+                  paymentMethod === method.value && 'cart-payment__method--active',
+                )}
+              >
+                <div className="cart-payment__method-inner">
+                  <Icon size={20} className="cart-payment__method-icon" />
+                  <div>
+                    <p className="cart-payment__method-label">{method.label}</p>
+                    <p className="cart-payment__method-desc">{method.description}</p>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
 
           {paymentMethod && (
             <p className="text-[11px] text-muted text-center mt-2">
-              Todas las transferencias al número:{' '}
-              <span className="font-semibold text-text-primary">323 294 3624</span>
-              {' · '}Variedades DANII
+              Transfiere a{' '}
+              <span className="font-semibold text-text-primary">300 383 7442</span>
+              {' · '}Nequi / Bre-B · Variedades DANII
             </p>
           )}
         </div>

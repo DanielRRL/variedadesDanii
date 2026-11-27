@@ -46,8 +46,8 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  // Timer for link validity (visual only — 20 min)
-  const [secondsLeft, setSecondsLeft] = useState(20 * 60);
+  // Timer for link validity (visual only — 60 min)
+  const [secondsLeft, setSecondsLeft] = useState(60 * 60);
   useEffect(() => {
     if (success) return;
     const id = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
@@ -57,7 +57,6 @@ export default function ResetPasswordPage() {
   const score = strengthScore(password);
   const hasLength = password.length >= 8;
   const hasNumber = /\d/.test(password);
-  const notSameAsOld = password.length > 0;
   const passwordMatch = password === confirmPassword && confirmPassword.length > 0;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -99,8 +98,8 @@ export default function ResetPasswordPage() {
         description="Tu cuenta está protegida con la nueva contraseña."
         variant="green"
         features={[
-          { icon: <Mail size={18} />, title: 'Notificación enviada', description: 'Te avisamos al correo del cambio' },
           { icon: <ShieldCheck size={18} />, title: 'Sesiones cerradas', description: 'Todas las anteriores fueron invalidadas' },
+          { icon: <Mail size={18} />, title: 'Enlace invalidado', description: 'El enlace de recuperación ya no puede usarse' },
         ]}
       >
         {/* Back link */}
@@ -124,10 +123,6 @@ export default function ResetPasswordPage() {
           <div className="security-card-item">
             <Check size={14} className="text-green-600 flex-none" />
             El enlace de recuperación fue invalidado
-          </div>
-          <div className="security-card-item">
-            <Check size={14} className="text-green-600 flex-none" />
-            Se envió una notificación al correo registrado
           </div>
         </div>
 
@@ -170,7 +165,7 @@ export default function ResetPasswordPage() {
         Crear nueva contraseña
       </h1>
       <p className="heading-subtitle">
-        La nueva contraseña no puede ser igual a la anterior
+        Usa una contraseña segura que no hayas usado antes.
       </p>
 
       <form onSubmit={handleSubmit} className="form-container">
@@ -257,7 +252,6 @@ export default function ResetPasswordPage() {
         <div className="requirements-box">
           <Requirement met={hasLength} label="Mínimo 8 caracteres" />
           <Requirement met={hasNumber} label="Al menos 1 número" />
-          <Requirement met={notSameAsOld} label="No puede ser igual a la contraseña anterior" />
         </div>
 
         <button

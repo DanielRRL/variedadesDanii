@@ -35,10 +35,14 @@ export function useAdminMutation<TData = unknown, TVariables = unknown>({
       addToast(successMessage, "success");
       onSuccess?.(data, variables);
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
+      const axiosErr = err as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
       const msg =
-        err?.response?.data?.message ||
-        err?.message ||
+        axiosErr?.response?.data?.message ||
+        axiosErr?.message ||
         errorMessage;
       addToast(msg, "error");
     },

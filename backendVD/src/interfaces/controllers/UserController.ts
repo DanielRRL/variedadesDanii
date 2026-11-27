@@ -67,7 +67,19 @@ export class UserController {
           orderBy: { createdAt: "desc" },
           skip: (page - 1) * pageSize,
           take: pageSize,
-          include: { gramAccount: { select: { currentGrams: true } } },
+          include: {
+            gramAccount: {
+              select: {
+                currentGrams: true,
+                totalEarned: true,
+                totalRedeemed: true,
+                totalPurchases: true,
+              },
+            },
+            loyaltyAccount: {
+              select: { points: true, level: true, discountPct: true },
+            },
+          },
         }),
         prisma.user.count({ where }),
       ]);
@@ -81,7 +93,21 @@ export class UserController {
         active: u.active,
         emailVerified: u.emailVerified ?? false,
         createdAt: u.createdAt,
-        gramAccount: u.gramAccount ? { currentGrams: u.gramAccount.currentGrams } : undefined,
+        gramAccount: u.gramAccount
+          ? {
+              currentGrams: u.gramAccount.currentGrams,
+              totalEarned: u.gramAccount.totalEarned,
+              totalRedeemed: u.gramAccount.totalRedeemed,
+              totalPurchases: u.gramAccount.totalPurchases,
+            }
+          : undefined,
+        loyaltyAccount: u.loyaltyAccount
+          ? {
+              points: u.loyaltyAccount.points,
+              level: u.loyaltyAccount.level,
+              discountPct: u.loyaltyAccount.discountPct,
+            }
+          : undefined,
       }));
 
       res.json({
