@@ -149,12 +149,16 @@ export class AdminController {
         subtotal: o.subtotal,
         discount: o.discount,
         createdAt: o.createdAt,
+        walkInClient: o.walkInClient,
+        walkInClientEmail: o.walkInClientEmail,
+        walkInClientPhone: o.walkInClientPhone,
         client: o.user
           ? { id: o.user.id, name: o.user.name, email: o.user.email }
           : undefined,
         items: o.items.map((it: any) => ({
           id: it.id,
           productId: it.productId,
+          itemName: it.itemName,
           quantity: it.quantity,
           subtotal: it.subtotal,
             product: it.product

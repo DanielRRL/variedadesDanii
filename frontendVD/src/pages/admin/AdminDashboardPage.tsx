@@ -821,16 +821,18 @@ export default function AdminDashboardPage() {
                   </tr>
                 ) : (
                   recentOrders.map((order) => {
+                    const clientName =
+                      order.client?.name ?? order.walkInClient ?? "Invitado";
                     const initials =
-                      order.client?.name
-                        ?.split(" ")
+                      clientName
+                        .split(" ")
                         .slice(0, 2)
                         .map((w) => w[0])
-                        .join("") ?? "?";
+                        .join("") || "?";
                     const essenceItems =
                       order.items
                         ?.map(
-                          (it) => it.product?.name ?? "",
+                          (it) => it.itemName || it.product?.name || "",
                         )
                         .filter(Boolean) ?? [];
 
@@ -850,7 +852,7 @@ export default function AdminDashboardPage() {
                               <span>{initials}</span>
                             </div>
                             <span className="admin-dashboard__orders-client-name">
-                              {order.client?.name ?? "N/A"}
+                              {clientName}
                             </span>
                           </div>
                         </td>
