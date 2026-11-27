@@ -13,4 +13,4 @@ Disallow: /verify-email-sent
 Disallow: /forgot-password
 Disallow: /reset-password
 
-Sitemap: https://variedadesdanii.com/sitemap.xml
+Sitemap: https://www.variedadesdanii.com/sitemap.xml

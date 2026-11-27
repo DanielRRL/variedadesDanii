@@ -64,7 +64,7 @@ export default function HomePage() {
   });
 
   const allProducts = useMemo(() => {
-    return parseProducts(productsData).filter((p: Product) => p.active);
+    return parseProducts(productsData?.data ?? productsData).filter((p: Product) => p.active);
   }, [productsData]);
 
   const productsByType = useMemo(() => {
