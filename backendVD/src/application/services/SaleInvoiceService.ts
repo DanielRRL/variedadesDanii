@@ -79,7 +79,11 @@ export class SaleInvoiceService {
    */
   async issueAndSend(
     orderId: string,
-    options: { sendEmail?: boolean; emailTo?: string | null } = {},
+    options: {
+      sendEmail?: boolean;
+      emailTo?: string | null;
+      awaitEmail?: boolean;
+    } = {},
   ): Promise<IssueInvoiceResult> {
     const order = await this.orderRepo.findById(orderId);
     if (!order) {
@@ -101,18 +105,20 @@ export class SaleInvoiceService {
     let emailed = false;
     if (options.sendEmail !== false) {
       const destination =
-        options.emailTo === undefined ? order.user?.email : options.emailTo;
+        options.emailTo === undefined
+          ? (order.walkInClientEmail ?? order.user?.email)
+          : options.emailTo;
       if (destination) {
-        try {
-          await this.emailService.sendSaleInvoice(destination, invoice, pdf);
-          await this.orderRepo.markInvoiceEmailed(orderId, new Date());
-          emailed = true;
-        } catch (error) {
-          logger.warn("No se pudo enviar la factura por correo", {
-            orderId,
-            invoiceNumber,
-            error: error instanceof Error ? error.message : String(error),
-          });
+        const sendPromise = this.sendInvoiceEmail(
+          orderId,
+          destination,
+          invoice,
+          pdf,
+        );
+        if (options.awaitEmail === false) {
+          void sendPromise;
+        } else {
+          emailed = await sendPromise;
         }
       }
     }
@@ -151,6 +157,26 @@ export class SaleInvoiceService {
     return result.invoice;
   }
 
+  private async sendInvoiceEmail(
+    orderId: string,
+    destination: string,
+    invoice: SaleInvoiceData,
+    pdf: Buffer,
+  ): Promise<boolean> {
+    try {
+      await this.emailService.sendSaleInvoice(destination, invoice, pdf);
+      await this.orderRepo.markInvoiceEmailed(orderId, new Date());
+      return true;
+    } catch (error) {
+      logger.warn("No se pudo enviar la factura por correo", {
+        orderId,
+        invoiceNumber: invoice.invoiceNumber,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  }
+
   private buildInvoiceData(
     order: any,
     invoiceNumber: string,
@@ -176,8 +202,8 @@ export class SaleInvoiceService {
       businessAddress: env.business.address,
       businessPhone: env.business.phone,
       clientName,
-      clientEmail: order.user?.email ?? undefined,
-      clientPhone: order.user?.phone ?? undefined,
+      clientEmail: order.walkInClientEmail ?? order.user?.email ?? undefined,
+      clientPhone: order.walkInClientPhone ?? order.user?.phone ?? undefined,
       orderNumber:
         order.orderNumber ?? String(order.id).slice(0, 8).toUpperCase(),
       date,

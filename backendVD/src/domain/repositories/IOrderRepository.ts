@@ -16,7 +16,10 @@ import { Order } from "../entities/Order";
  */
 export interface CreateOrderData {
   userId: string;        // Cliente que realiza la compra.
-  addressId?: string;    // Direccion de envio (opcional para contra-entrega).
+  deliveryType?: string;
+  deliveryAddress?: string;
+  deliveryFee?: number;
+  createdById?: string;
   type: string;          // Tipo: ONLINE, REFILL, CASH_ON_DELIVERY.
   paymentMethod: string; // Metodo de pago elegido.
   notes?: string;        // Notas adicionales.

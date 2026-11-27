@@ -488,10 +488,7 @@ export const getInvoicePdf = (orderId: string) =>
 
 /**
  * POST /api/admin/invoices/:orderId/retry
- * Retries DIAN invoice submission for a DRAFT invoice.
- * DRAFT invoices are ones where DIAN stub returned success but real
- * integration is pending. Admin can manually retry when DIAN real
- * integration is complete (see docs/DIAN_INTEGRATION.md).
+ * Reemite y reenvia la factura propia de una orden pagada.
  */
 export const retryInvoice = (orderId: string) =>
   api.post(`/api/admin/invoices/${orderId}/retry`);

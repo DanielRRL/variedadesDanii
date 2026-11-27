@@ -7,6 +7,7 @@
 
 // prisma - Instancia singleton del cliente de base de datos.
 import prisma from "../../config/database";
+import { SALE_STATUSES } from "../../config/orderStatuses";
 
 // Tipos de la interfaz de administracion.
 import {
@@ -32,7 +33,7 @@ export class PrismaAdminRepository implements IAdminRepository {
     const todayOrders = await prisma.order.findMany({
       where: {
         createdAt: { gte: today, lt: tomorrow },
-        status: { in: ["PAID", "PREPARING", "SHIPPED", "DELIVERED"] },
+        status: { in: [...SALE_STATUSES] },
       },
       select: { total: true },
     });
@@ -44,28 +45,10 @@ export class PrismaAdminRepository implements IAdminRepository {
       where: { role: "CLIENT", active: true },
     });
 
-    // Contar esencias con stock bajo.
-    // Se obtienen todas las esencias activas y se calcula el stock de cada una.
-    const essences = await prisma.essence.findMany({
-      where: { active: true },
-      select: { id: true },
+    // Conteo de esencias con stock bajo usando el saldo materializado.
+    const lowStockCount = await prisma.essence.count({
+      where: { active: true, stockMl: { lt: lowStockThresholdMl } },
     });
-
-    let lowStockCount = 0;
-    for (const essence of essences) {
-      const inSum = await prisma.essenceMovement.aggregate({
-        where: { essenceId: essence.id, type: "IN" },
-        _sum: { ml: true },
-      });
-      const outSum = await prisma.essenceMovement.aggregate({
-        where: { essenceId: essence.id, type: "OUT" },
-        _sum: { ml: true },
-      });
-      const stock = (inSum._sum.ml || 0) - (outSum._sum.ml || 0);
-      if (stock < lowStockThresholdMl) {
-        lowStockCount++;
-      }
-    }
 
     return {
       todaySales,
@@ -83,7 +66,7 @@ export class PrismaAdminRepository implements IAdminRepository {
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: from, lte: to },
-        status: { in: ["PAID", "PREPARING", "SHIPPED", "DELIVERED"] },
+        status: { in: [...SALE_STATUSES] },
       },
       select: { total: true, createdAt: true },
       orderBy: { createdAt: "asc" },
@@ -113,29 +96,21 @@ export class PrismaAdminRepository implements IAdminRepository {
    */
   async getTopProducts(limit: number): Promise<TopProductResult[]> {
     const items = await prisma.orderItem.groupBy({
-      by: ["productId"],
+      by: ["itemName"],
+      where: {
+        order: { status: { in: [...SALE_STATUSES] } },
+      },
       _sum: { quantity: true, subtotal: true },
       orderBy: { _sum: { quantity: "desc" } },
       take: limit,
     });
 
-    // Obtener nombres de los productos
-    const results: TopProductResult[] = [];
-    for (const item of items) {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId },
-        select: { name: true },
-      });
-
-      results.push({
-        productId: item.productId,
-        productName: product?.name || "Producto eliminado",
-        totalQuantity: item._sum.quantity || 0,
-        totalRevenue: item._sum.subtotal || 0,
-      });
-    }
-
-    return results;
+    return items.map((item) => ({
+      productId: item.itemName,
+      productName: item.itemName || "Producto",
+      totalQuantity: item._sum.quantity || 0,
+      totalRevenue: item._sum.subtotal || 0,
+    }));
   }
 
   /**
@@ -144,33 +119,15 @@ export class PrismaAdminRepository implements IAdminRepository {
    */
   async getLowStockEssences(thresholdMl: number): Promise<LowStockEssence[]> {
     const essences = await prisma.essence.findMany({
-      where: { active: true },
-      select: { id: true, name: true },
+      where: { active: true, stockMl: { lt: thresholdMl } },
+      select: { id: true, name: true, stockMl: true },
+      orderBy: { stockMl: "asc" },
     });
 
-    const lowStock: LowStockEssence[] = [];
-
-    for (const essence of essences) {
-      const inSum = await prisma.essenceMovement.aggregate({
-        where: { essenceId: essence.id, type: "IN" },
-        _sum: { ml: true },
-      });
-      const outSum = await prisma.essenceMovement.aggregate({
-        where: { essenceId: essence.id, type: "OUT" },
-        _sum: { ml: true },
-      });
-      const stock = (inSum._sum.ml || 0) - (outSum._sum.ml || 0);
-
-      if (stock < thresholdMl) {
-        lowStock.push({
-          essenceId: essence.id,
-          essenceName: essence.name,
-          currentStockMl: stock,
-        });
-      }
-    }
-
-    // Ordenar por stock ascendente (las mas criticas primero)
-    return lowStock.sort((a, b) => a.currentStockMl - b.currentStockMl);
+    return essences.map((essence) => ({
+      essenceId: essence.id,
+      essenceName: essence.name,
+      currentStockMl: essence.stockMl,
+    }));
   }
 }

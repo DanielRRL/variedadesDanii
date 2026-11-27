@@ -264,7 +264,7 @@ export default function OrderDetailPage() {
                     className={`${styles.itemRow} ${idx < order.items.length - 1 ? styles.itemDivider : ''}`}
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <p className={styles.itemName}>{item.product.name}</p>
+                      <p className={styles.itemName}>{item.itemName || item.product?.name || "Producto"}</p>
                       <p className={styles.itemMeta}>
                         x{item.quantity} \u00b7 {formatCOP(item.unitPrice)} c/u
                       </p>

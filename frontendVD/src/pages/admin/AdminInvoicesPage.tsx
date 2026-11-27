@@ -1,17 +1,11 @@
 /**
- * AdminInvoicesPage.tsx — DIAN electronic invoice management.
- *
- * Features:
- *  - Filter tabs: TODOS | DRAFT | SENT | ACCEPTED | REJECTED
- *  - Table: Invoice#, Order#, Client, Monto, Estado, CUFE, Acciones
- *  - DRAFT → Reintentar button (POST /api/admin/invoices/:orderId/retry)
- *  - ACCEPTED/SENT → Copy CUFE button
- *  - Pagination
+ * AdminInvoicesPage.tsx — Facturas propias de la venta.
+ * El PDF se regenera desde la orden; no se almacena.
  */
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, RefreshCw, ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToastStore } from '../../stores/toastStore';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
 import { getAdminInvoices, retryInvoice } from '../../services/api';
@@ -24,55 +18,19 @@ import type { AdminInvoice } from '../../types';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { key: '',         label: 'Todos'    },
-  { key: 'DRAFT',    label: 'Borrador' },
-  { key: 'SENT',     label: 'Enviada'  },
-  { key: 'ACCEPTED', label: 'Aceptada' },
-  { key: 'REJECTED', label: 'Rechazada'},
+  { key: '',      label: 'Todas'    },
+  { key: 'DRAFT', label: 'Pendiente de envio' },
+  { key: 'SENT',  label: 'Enviadas' },
 ] as const;
 
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT:    'bg-gray-100 text-gray-600',
-  SENT:     'bg-blue-100 text-blue-700',
-  ACCEPTED: 'bg-green-100 text-green-700',
-  REJECTED: 'bg-red-100 text-red-600',
+  DRAFT: 'bg-gray-100 text-gray-600',
+  SENT:  'bg-green-100 text-green-700',
 };
 const STATUS_LABELS: Record<string, string> = {
-  DRAFT:    'Borrador',
-  SENT:     'Enviada',
-  ACCEPTED: 'Aceptada',
-  REJECTED: 'Rechazada',
+  DRAFT: 'Sin enviar',
+  SENT:  'Enviada',
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Copy CUFE button
-// ─────────────────────────────────────────────────────────────────────────────
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  const addToast = useToastStore((s) => s.addToast);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      addToast('No se pudo copiar el CUFE.', 'error');
-    }
-  };
-
-  return (
-    <button
-      onClick={handleCopy}
-      className="flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-border rounded-lg hover:bg-gray-50 transition-colors"
-      title={text}
-    >
-      {copied ? <Check size={11} className="text-green-500" /> : <Copy size={11} />}
-      {copied ? 'Copiado' : 'CUFE'}
-    </button>
-  );
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Retry button
@@ -118,7 +76,7 @@ function RetryButton({ orderId, onDone }: { orderId: string; onDone: () => void 
         executeRetry();
       }}
       title="Reenviar factura"
-      message="¿Reenviar esta factura a la DIAN?"
+      message="¿Reenviar esta factura al cliente?"
       confirmLabel="Reenviar"
       variant="warning"
       loading={busy}
@@ -158,8 +116,8 @@ export default function AdminInvoicesPage() {
 
       {/* Header */}
       <div>
-        <h1 className="font-heading font-bold text-xl text-text-primary">Facturas Electrónicas</h1>
-        <p className="text-xs text-muted mt-0.5">Gestión de facturas DIAN emitidas por cada pedido pagado</p>
+        <h1 className="font-heading font-bold text-xl text-text-primary">Facturas de venta</h1>
+        <p className="text-xs text-muted mt-0.5">Facturas propias emitidas al confirmar el pago</p>
       </div>
 
       {/* Filter tabs */}
@@ -185,7 +143,7 @@ export default function AdminInvoicesPage() {
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-gray-50">
-                {['FACTURA #', 'PEDIDO #', 'CLIENTE', 'MONTO', 'ESTADO', 'CUFE', 'FECHA', 'ACCIONES'].map((h) => (
+                {['FACTURA #', 'PEDIDO #', 'CLIENTE', 'MONTO', 'ESTADO', 'FECHA', 'ACCIONES'].map((h) => (
                   <th key={h} className="px-4 py-3 text-left font-semibold text-muted uppercase tracking-wider whitespace-nowrap">
                     {h}
                   </th>
@@ -195,13 +153,13 @@ export default function AdminInvoicesPage() {
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center">
+                  <td colSpan={7} className="px-4 py-12 text-center">
                     <div className="inline-block w-6 h-6 border-4 border-brand-pink border-t-transparent rounded-full animate-spin" />
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-12 text-center text-muted">
                     No se encontraron facturas.
                   </td>
                 </tr>
@@ -241,25 +199,12 @@ export default function AdminInvoicesPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
-                        {inv.cufe ? (
-                          <span className="font-mono text-[10px] text-muted" title={inv.cufe}>
-                            {inv.cufe.slice(0, 12)}…
-                          </span>
-                        ) : (
-                          <span className="text-muted italic">—</span>
-                        )}
-                      </td>
-
                       <td className="px-4 py-3 text-muted whitespace-nowrap">{date}</td>
 
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {inv.status === 'DRAFT' && (
                             <RetryButton orderId={inv.orderId} onDone={invalidate} />
-                          )}
-                          {inv.cufe && ['SENT', 'ACCEPTED'].includes(inv.status) && (
-                            <CopyButton text={inv.cufe} />
                           )}
                         </div>
                       </td>

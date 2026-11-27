@@ -10,6 +10,7 @@ import { IOrderRepository } from "../../domain/repositories/IOrderRepository";
 import { AppError } from "../../utils/AppError";
 import { param } from "../../utils/param";
 import prisma from "../../config/database";
+import { SALE_STATUSES } from "../../config/orderStatuses";
 
 export class POSController {
   constructor(
@@ -20,7 +21,10 @@ export class POSController {
   /** POST /api/pos/sales — Registra una venta presencial. */
   createSale = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.salesService.createPOSSale(req.body);
+      const result = await this.salesService.createPOSSale({
+        ...req.body,
+        sellerId: req.userId as string,
+      });
       res.status(201).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -116,12 +120,12 @@ export class POSController {
       // Totales por canal
       const [ecommerce, inStore] = await Promise.all([
         prisma.order.aggregate({
-          where: { ...dateFilter, saleChannel: "ECOMMERCE", status: { not: "CANCELLED" } },
+          where: { ...dateFilter, saleChannel: "ECOMMERCE", status: { in: [...SALE_STATUSES] } },
           _sum: { total: true },
           _count: { id: true },
         }),
         prisma.order.aggregate({
-          where: { ...dateFilter, saleChannel: "IN_STORE", status: { not: "CANCELLED" } },
+          where: { ...dateFilter, saleChannel: "IN_STORE", status: { in: [...SALE_STATUSES] } },
           _sum: { total: true },
           _count: { id: true },
         }),
@@ -157,14 +161,14 @@ export class POSController {
   private async getTopProducts(orderWhere: any): Promise<Array<{ name: string; quantity: number; revenue: number }>> {
     const items = await prisma.orderItem.findMany({
       where: {
-        order: { ...orderWhere, status: { not: "CANCELLED" } },
+        order: { ...orderWhere, status: { in: [...SALE_STATUSES] } },
       },
       include: { product: { select: { name: true } } },
     });
 
     const map = new Map<string, { name: string; quantity: number; revenue: number }>();
     for (const item of items) {
-      const name = item.product.name;
+      const name = item.itemName || item.product?.name || "Producto eliminado";
       const existing = map.get(name) || { name, quantity: 0, revenue: 0 };
       existing.quantity += item.quantity;
       existing.revenue += item.subtotal;

@@ -83,7 +83,6 @@ export class PrismaOrderRepository implements IOrderRepository {
       where: { id },
       include: {
         user: { select: { id: true, name: true, phone: true, email: true } },
-        address: true,
         items: { include: { product: true } },
         payment: true,
         discounts: true,
@@ -129,13 +128,16 @@ export class PrismaOrderRepository implements IOrderRepository {
       data: {
         orderNumber,
         userId: data.userId,
-        addressId: data.addressId,
+        createdById: data.createdById,
         type: data.type as any,
         paymentMethod: data.paymentMethod as any,
         notes: data.notes,
         subtotal: data.subtotal,
         discount: data.discount,
         total: data.total,
+        deliveryType: (data.deliveryType ?? "PICKUP") as any,
+        deliveryAddress: data.deliveryAddress,
+        deliveryFee: data.deliveryFee ?? 0,
         // Creacion anidada de items de la orden
         items: {
           create: data.items.map((item) => ({

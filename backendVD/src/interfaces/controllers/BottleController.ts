@@ -33,12 +33,10 @@ export class BottleController {
     try {
       const bottles = await this.bottleRepo.findAll();
       // Agregar stock a cada frasco en paralelo
-      const withStock = await Promise.all(
-        bottles.map(async (b) => ({
-          ...b,
-          stock: await this.inventoryService.getBottleStock(b.id!),
-        }))
-      );
+      const withStock = bottles.map((b) => ({
+        ...b,
+        stock: b.stockUnits,
+      }));
       res.json({ success: true, data: withStock });
     } catch (error) {
       next(error);
@@ -75,6 +73,7 @@ export class BottleController {
         type: req.body.type,
         material: req.body.material,
         capacityMl: req.body.capacityMl,
+        stockUnits: 0,
         active: true,
       });
       res.status(201).json({ success: true, data: bottle });

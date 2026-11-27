@@ -141,7 +141,7 @@ export class EssenceController {
           active: e.active,
           gender: e.gender,
           olfactiveTags: e.olfactiveTags?.map((t: any) => ({ id: t.olfactiveFamily.id, name: t.olfactiveFamily.name })) ?? [],
-          currentStockMl: await this.inventoryService.getEssenceStock(e.id),
+          currentStockMl: e.stockMl,
           createdAt: e.createdAt,
           updatedAt: e.updatedAt,
         }))
@@ -194,6 +194,7 @@ export class EssenceController {
         photoUrl: photoUrl || undefined,
         gender: gender || undefined,
         olfactiveTags: tagIds ? tagIds.map((id: string) => ({ id, name: "" })) : [],
+        stockMl: 0,
         active: true,
       });
       // Return with stock = 0 (just created)

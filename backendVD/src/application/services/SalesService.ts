@@ -1,39 +1,46 @@
 /**
- * Servicio de Ventas Presenciales (POS).
- * Maneja el flujo completo de una venta en mostrador:
- * validacion de stock, creacion de orden, descuento de inventario,
- * acreditacion de gramos/fichas y generacion de factura simple.
- *
- * A diferencia del flujo e-commerce (CreateOrderUseCase), aqui el admin
- * registra la venta directamente y la orden nace con status DELIVERED.
- *
- * Usa Prisma.$transaction para garantizar atomicidad.
+ * Ventas presenciales (POS).
+ * Usa el mismo PricingService que e-commerce, descuenta stock de forma
+ * atomica, registra pago manual confirmado y emite la factura propia.
  */
 
 import prisma from "../../config/database";
-import { IOrderRepository } from "../../domain/repositories/IOrderRepository";
-import { IProductRepository } from "../../domain/repositories/IProductRepository";
-import { InventoryService } from "./InventoryService";
+import {
+  OrderDiscountLine,
+  PreparedOrderItem,
+  PricingService,
+} from "./PricingService";
 import { GameTokenService } from "./GameTokenService";
 import { SaleInvoiceService, SaleInvoiceData } from "./SaleInvoiceService";
 import { AppError } from "../../utils/AppError";
 import logger from "../../utils/logger";
-import { getEssencePriceWithGrams, OZ_TO_ML, getEssenceMlForOz } from "../../config/pricing";
+import { GRAM_PRICE, OZ_TO_ML, getEssenceMlFromProductMl } from "../../config/pricing";
 import { generateOrderNumber } from "../../utils/orderNumber";
 
-// ---------------------------------------------------------------------------
-// Interfaces publicas
-// ---------------------------------------------------------------------------
-
 export interface POSSaleInput {
-  products: Array<{ productId: string; quantity: number; ozOverride?: number; essenceId?: string; mlQuantity?: number }>;
+  items?: Array<{
+    productId?: string;
+    essenceId?: string;
+    quantity: number;
+    oz?: number;
+    isRefill?: boolean;
+    mlQuantity?: number;
+  }>;
+  products?: Array<{
+    productId?: string;
+    essenceId?: string;
+    quantity: number;
+    ozOverride?: number;
+    isRefill?: boolean;
+    mlQuantity?: number;
+  }>;
   paymentMethod: "CASH" | "NEQUI" | "DAVIPLATA" | "BANCOLOMBIA" | "TRANSFERENCIA";
   userId?: string;
+  sellerId: string;
   walkInClientName?: string;
   walkInClientEmail?: string;
   walkInClientPhone?: string;
   notes?: string;
-  referralCode?: string;
   discount?: number;
   isRefill?: boolean;
   extraGrams?: number;
@@ -45,221 +52,243 @@ export interface POSSaleResult {
   tokenIssued: boolean;
 }
 
-/** ID cached del producto placeholder para ventas de esencias en POS. */
-let _essencePlaceholderId: string | null = null;
-
-async function getOrCreateEssencePlaceholder(): Promise<string> {
-  if (_essencePlaceholderId) return _essencePlaceholderId;
-
-  const existing = await prisma.product.findFirst({
-    where: { name: "Catálogo de Esencias", productType: "ESSENCE_CATALOG" as any },
-  });
-
-  if (existing) {
-    _essencePlaceholderId = existing.id;
-    return existing.id;
-  }
-
-  const created = await prisma.product.create({
-    data: {
-      name: "Catálogo de Esencias",
-      category: "GENERAL" as any,
-      productType: "ESSENCE_CATALOG" as any,
-      price: 0,
-      stockUnits: 0,
-      generatesGram: false,
-      active: true,
-    },
-  });
-
-  _essencePlaceholderId = created.id;
-  logger.info("Created essence placeholder product for POS", { id: created.id });
-  return created.id;
-}
+const POS_PAYMENT_METHODS = new Set([
+  "CASH",
+  "NEQUI",
+  "DAVIPLATA",
+  "BANCOLOMBIA",
+  "TRANSFERENCIA",
+]);
 
 export class SalesService {
   constructor(
-    private readonly orderRepo: IOrderRepository,
-    private readonly productRepo: IProductRepository,
-    private readonly inventoryService: InventoryService,
+    private readonly pricingService: PricingService,
     private readonly gameTokenService: GameTokenService,
     private readonly saleInvoiceService: SaleInvoiceService,
   ) {}
 
   async createPOSSale(input: POSSaleInput): Promise<POSSaleResult> {
-    const essencePlaceholderId = await getOrCreateEssencePlaceholder();
+    if (!POS_PAYMENT_METHODS.has(input.paymentMethod)) {
+      throw AppError.badRequest("Unsupported payment method for POS");
+    }
+    if (!input.sellerId) {
+      throw AppError.badRequest("sellerId is required");
+    }
 
-    // -- Paso 1: Validar productos y stock --
-    const validatedItems: Array<{
-      productId: string;
-      dbProductId: string;
-      quantity: number;
-      unitPrice: number;
-      subtotal: number;
-      product: any;
-      inputEssenceId?: string;
-      inputMlQuantity?: number;
-      inputOzOverride?: number;
-    }> = [];
-
-    for (const item of input.products) {
-      let product = await this.productRepo.findByIdWithRelations(item.productId);
-
-      if (!product && item.essenceId) {
-        const essence = await prisma.essence.findUnique({ where: { id: item.essenceId } });
-        if (!essence) {
-          throw AppError.notFound(`Esencia ${item.essenceId} no encontrada`);
-        }
-        if (!essence.active) {
-          throw AppError.badRequest(`Esencia "${essence.name}" no está disponible`);
-        }
-        product = {
-          id: essencePlaceholderId,
-          name: essence.name,
-          active: true,
-          essenceId: item.essenceId,
-          mlQuantity: null,
-          price: 0,
-          stockUnits: 0,
-      generatesGram: false,
-          bottleId: null,
-        };
-      }
-
-      if (!product) {
-        throw AppError.notFound(`Producto ${item.productId} no encontrado`);
-      }
-      if (!product.active && product.name) {
-        throw AppError.badRequest(`"${product.name}" no está disponible`);
-      }
-
-      const effectiveEssenceId = product.essenceId || item.essenceId;
-      if (effectiveEssenceId) {
-        const effectiveMl = item.mlQuantity
-          ?? (item.ozOverride ? item.ozOverride * OZ_TO_ML : (product.mlQuantity || 0));
-        const oz = item.ozOverride ?? Math.round(effectiveMl / OZ_TO_ML);
-        const essenceMlPerUnit = getEssenceMlForOz(oz);
-        const mlNeeded = essenceMlPerUnit * item.quantity;
-        const essenceStock = await this.inventoryService.getEssenceStock(effectiveEssenceId);
-        if (essenceStock < mlNeeded) {
-          throw AppError.badRequest(
-            `Stock insuficiente para "${product.name}". Disponible: ${essenceStock.toFixed(0)}ml, Necesario: ${mlNeeded}ml`
-          );
-        }
-      } else {
-        const productStock = product.stockUnits ?? 0;
-        if (productStock < item.quantity) {
-          throw AppError.badRequest(
-            `Stock insuficiente para "${product.name}". Disponible: ${productStock}, Necesario: ${item.quantity}`
-          );
-        }
-      }
-
-      let unitPrice = product.price;
-      const isEssence = effectiveEssenceId && (product.mlQuantity || item.mlQuantity);
-      if (isEssence) {
-        const effectiveMl = item.mlQuantity ?? (product.mlQuantity || 0);
-        const oz = item.ozOverride || Math.round(effectiveMl / OZ_TO_ML);
-        unitPrice = getEssencePriceWithGrams(oz, 0, input.isRefill || false).basePrice;
-      }
-
-      validatedItems.push({
-        productId: item.productId,
-        dbProductId: product.id,
+    const rawItems = input.items ?? input.products ?? [];
+    const normalized = rawItems.map((item: any) => {
+      const ml = item.mlQuantity ?? item.ml;
+      const oz =
+        item.oz ??
+        item.ozOverride ??
+        (ml ? Math.round(Number(ml) / OZ_TO_ML) : undefined);
+      return {
+        productId: item.essenceId ? undefined : item.productId,
+        essenceId: item.essenceId,
         quantity: item.quantity,
-        unitPrice,
-        subtotal: unitPrice * item.quantity,
-        product,
-        inputEssenceId: item.essenceId,
-        inputMlQuantity: item.mlQuantity,
-        inputOzOverride: item.ozOverride,
+        oz,
+        isRefill: item.isRefill ?? input.isRefill ?? false,
+      };
+    });
+
+    const prepared = await this.pricingService.prepareItems(normalized, {
+      allowRefill: true,
+    });
+
+    const extraGrams = Number(input.extraGrams ?? 0);
+    if (extraGrams < 0 || !Number.isInteger(extraGrams) || extraGrams > 100) {
+      throw AppError.badRequest("extraGrams must be an integer between 0 and 100");
+    }
+    const extraGramsItem: PreparedOrderItem | null =
+      extraGrams > 0
+        ? {
+            productId: null,
+            essenceId: null,
+            bottleId: null,
+            itemType: "SERVICE",
+            itemName: "Gramos extra",
+            quantity: extraGrams,
+            oz: null,
+            mlQuantity: null,
+            unitPrice: GRAM_PRICE,
+            subtotal: GRAM_PRICE * extraGrams,
+          }
+        : null;
+    if (extraGramsItem) prepared.push(extraGramsItem);
+
+    const discountLines: OrderDiscountLine[] = [];
+    const manualDiscount = Number(input.discount ?? 0);
+    if (!Number.isFinite(manualDiscount) || manualDiscount < 0) {
+      throw AppError.badRequest("discount must be zero or greater");
+    }
+    if (manualDiscount > 0) {
+      discountLines.push({
+        type: "MANUAL",
+        percentage: 0,
+        amount: Math.round(manualDiscount),
+        description: "Descuento manual POS",
       });
     }
 
-    // -- Paso 2: Calcular totales --
-    const extraGrams = input.extraGrams || 0;
-    const extraGramsCost = extraGrams * 1_000;
-    const subtotal = validatedItems.reduce((sum, i) => sum + i.subtotal, 0) + extraGramsCost;
-    const discount = input.discount || 0;
-    const total = Math.max(0, subtotal - discount);
+    const quote = this.pricingService.calculateTotals(prepared, {
+      deliveryType: "PICKUP",
+      extraDiscounts: discountLines,
+    });
 
-    // -- Paso 3: Transaccion atomica --
-    const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
-    if (!adminUser) {
-      throw AppError.badRequest("No hay usuario admin configurado para ventas POS");
-    }
-    const orderUserId = input.userId || adminUser.id;
-
+    const customerUserId = input.userId || input.sellerId;
     const orderNumber = await generateOrderNumber();
 
     const order = await prisma.$transaction(async (tx) => {
+      for (const item of prepared) {
+        if (item.itemType === "SERVICE") continue;
+
+        if (item.itemType === "ESSENCE") {
+          const mlOut = (item.mlQuantity ?? 0) * item.quantity;
+          const updated = await tx.essence.updateMany({
+            where: { id: item.essenceId!, stockMl: { gte: mlOut } },
+            data: { stockMl: { decrement: mlOut } },
+          });
+          if (updated.count === 0) {
+            throw AppError.badRequest(`Stock insuficiente de "${item.itemName}".`);
+          }
+        } else if (item.mlQuantity) {
+          if (item.essenceId) {
+            const mlOut = getEssenceMlFromProductMl(item.mlQuantity) * item.quantity;
+            const updated = await tx.essence.updateMany({
+              where: { id: item.essenceId, stockMl: { gte: mlOut } },
+              data: { stockMl: { decrement: mlOut } },
+            });
+            if (updated.count === 0) {
+              throw AppError.badRequest(
+                `Stock insuficiente de esencia para "${item.itemName}".`,
+              );
+            }
+          }
+          if (item.bottleId) {
+            const bottle = await tx.bottle.updateMany({
+              where: { id: item.bottleId, stockUnits: { gte: item.quantity } },
+              data: { stockUnits: { decrement: item.quantity } },
+            });
+            if (bottle.count === 0) {
+              throw AppError.badRequest(
+                `Stock insuficiente de frascos para "${item.itemName}".`,
+              );
+            }
+          }
+        } else {
+          const updated = await tx.product.updateMany({
+            where: {
+              id: item.productId!,
+              stockUnits: { gte: item.quantity },
+            },
+            data: { stockUnits: { decrement: item.quantity } },
+          });
+          if (updated.count === 0) {
+            throw AppError.badRequest(`Stock insuficiente de "${item.itemName}".`);
+          }
+        }
+      }
+
       const newOrder = await tx.order.create({
         data: {
           orderNumber,
-          userId: orderUserId,
-          type: (input.isRefill ? "REFILL" : "ONLINE") as any,
-          status: "DELIVERED" as any,
-          saleChannel: "IN_STORE" as any,
+          userId: customerUserId,
+          createdById: input.sellerId,
+          type: (input.isRefill ? "REFILL" : "IN_STORE") as any,
+          status: "DELIVERED",
+          saleChannel: "IN_STORE",
           paymentMethod: input.paymentMethod as any,
           walkInClient: input.walkInClientName || null,
+          walkInClientEmail: input.walkInClientEmail || null,
+          walkInClientPhone: input.walkInClientPhone || null,
           notes: input.notes,
-          subtotal,
-          discount,
-          total,
+          subtotal: quote.subtotal,
+          discount: quote.discount,
+          deliveryFee: 0,
+          total: quote.total,
           items: {
-            create: validatedItems.map((item) => ({
-              productId: item.dbProductId,
+            create: prepared.map((item) => ({
+              productId: item.productId,
+              essenceId: item.essenceId,
+              itemType: item.itemType as any,
+              itemName: item.itemName,
               quantity: item.quantity,
+              oz: item.oz,
+              mlQuantity: item.mlQuantity,
               unitPrice: item.unitPrice,
               subtotal: item.subtotal,
             })),
+          },
+          discounts: quote.discounts.length
+            ? {
+                create: quote.discounts.map((discount) => ({
+                  type: discount.type as any,
+                  percentage: discount.percentage,
+                  amount: discount.amount,
+                  description: discount.description,
+                })),
+              }
+            : undefined,
+          payment: {
+            create: {
+              method: input.paymentMethod as any,
+              status: "CONFIRMED",
+              amount: quote.total,
+              confirmedById: input.sellerId,
+              confirmedAt: new Date(),
+            },
           },
         },
         include: {
           items: { include: { product: true } },
           user: { select: { id: true, name: true, phone: true, email: true } },
+          payment: true,
+          discounts: true,
         },
       });
 
-      for (const item of validatedItems) {
-        const deductibleEssenceId = item.product.essenceId || item.inputEssenceId;
-        if (deductibleEssenceId) {
-          const effectiveMl = item.inputMlQuantity ?? (item.product.mlQuantity || 0);
-          const oz = item.inputOzOverride ?? Math.round(effectiveMl / OZ_TO_ML);
-          const essenceMlPerUnit = getEssenceMlForOz(oz);
-          const mlOut = essenceMlPerUnit * item.quantity;
+      for (const item of prepared) {
+        if (item.itemType === "SERVICE") continue;
+        if (item.itemType === "ESSENCE") {
           await tx.essenceMovement.create({
             data: {
-              essenceId: deductibleEssenceId,
-              type: "OUT" as any,
-              ml: mlOut,
-              reason: "SALE" as any,
+              essenceId: item.essenceId!,
+              type: "OUT",
+              ml: (item.mlQuantity ?? 0) * item.quantity,
+              reason: "SALE",
               reference: `order:${newOrder.id}`,
             },
           });
-
-          if (item.product.bottleId) {
+        } else if (item.mlQuantity) {
+          if (item.essenceId) {
+            await tx.essenceMovement.create({
+              data: {
+                essenceId: item.essenceId,
+                type: "OUT",
+                ml: getEssenceMlFromProductMl(item.mlQuantity) * item.quantity,
+                reason: "SALE",
+                reference: `order:${newOrder.id}`,
+              },
+            });
+          }
+          if (item.bottleId) {
             await tx.bottleMovement.create({
               data: {
-                bottleId: item.product.bottleId,
-                type: "OUT" as any,
+                bottleId: item.bottleId,
+                type: "OUT",
                 quantity: item.quantity,
-                reason: "SALE" as any,
+                reason: "SALE",
                 reference: `order:${newOrder.id}`,
               },
             });
           }
         } else {
-          await tx.product.update({
-            where: { id: item.dbProductId },
-            data: { stockUnits: { decrement: item.quantity } },
-          });
           await tx.productMovement.create({
             data: {
-              productId: item.dbProductId,
-              type: "OUT" as any,
+              productId: item.productId!,
+              type: "OUT",
               quantity: item.quantity,
-              reason: "SALE" as any,
+              reason: "SALE",
               reference: `order:${newOrder.id}`,
             },
           });
@@ -269,36 +298,38 @@ export class SalesService {
       return newOrder;
     });
 
-    // -- Paso 4: Emitir ficha de juego si cliente registrado --
     let tokenIssued = false;
-
     if (input.userId) {
       try {
         const token = await this.gameTokenService.issueToken(input.userId, order.id);
         tokenIssued = token !== null;
-      } catch (err) {
-        logger.warn("Error emitiendo ficha en venta POS", { orderId: order.id, error: err });
+      } catch (error) {
+        logger.warn("Error emitiendo ficha en venta POS", {
+          orderId: order.id,
+          error,
+        });
       }
     }
 
-    // -- Paso 5: Generar y enviar la factura propia --
     const issueResult = await this.saleInvoiceService.issueAndSend(order.id, {
-      emailTo: input.userId ? undefined : (input.walkInClientEmail ?? null),
+      emailTo: input.userId
+        ? undefined
+        : (input.walkInClientEmail ?? null),
+      awaitEmail: false,
     });
-    const invoice = issueResult.invoice;
 
     logger.info("POS sale completed", {
       orderId: order.id,
       orderNumber,
-      total,
+      total: quote.total,
       paymentMethod: input.paymentMethod,
       saleChannel: "IN_STORE",
-      clientRegistered: !!input.userId,
+      clientRegistered: Boolean(input.userId),
     });
 
     return {
       order,
-      invoice,
+      invoice: issueResult.invoice,
       tokenIssued,
     };
   }

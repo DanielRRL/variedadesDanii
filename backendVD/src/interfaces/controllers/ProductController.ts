@@ -133,6 +133,10 @@ export class ProductController {
     "LOTION", "CREAM", "SHAMPOO", "MAKEUP", "SPLASH", "ACCESSORY", "ESSENCE_CATALOG",
   ];
 
+  private static generatesGram(productType: string): boolean {
+    return ["LOTION", "CREAM", "SHAMPOO", "MAKEUP", "SPLASH"].includes(productType);
+  }
+
   /**
    * POST /api/admin/products — ADMIN only
    * Crea un producto nuevo con el schema extendido (productType, stockUnits, etc.).
@@ -166,19 +170,34 @@ export class ProductController {
         throw AppError.badRequest("stockUnits cannot be negative.");
       }
 
-      const product = await prisma.product.create({
-        data: {
-          name,
-          description: description || null,
-          category: "GENERAL",
-          productType: productType as any,
-          price: productType === "ESSENCE_CATALOG" ? 0 : price,
-          stockUnits: stockUnits ?? 0,
-          generatesGram: false,
-          photoUrl: photoUrl || null,
-          gender: gender || "UNISEX",
-          active: true,
-        },
+      const initialStock = Number(stockUnits ?? 0);
+      const product = await prisma.$transaction(async (tx) => {
+        const created = await tx.product.create({
+          data: {
+            name,
+            description: description || null,
+            category: "GENERAL",
+            productType: productType as any,
+            price: productType === "ESSENCE_CATALOG" ? 0 : price,
+            stockUnits: initialStock,
+            generatesGram: ProductController.generatesGram(productType),
+            photoUrl: photoUrl || null,
+            gender: gender || "UNISEX",
+            active: true,
+          },
+        });
+        if (initialStock > 0) {
+          await tx.productMovement.create({
+            data: {
+              productId: created.id,
+              type: "IN",
+              quantity: initialStock,
+              reason: "ADJUSTMENT",
+              reference: "stock inicial",
+            },
+          });
+        }
+        return created;
       });
 
       res.status(201).json({ success: true, data: product });
@@ -223,17 +242,32 @@ export class ProductController {
       if (description !== undefined) updateData.description = description;
       if (productType !== undefined) {
         updateData.productType = productType as any;
-        updateData.generatesGram = false;
+        updateData.generatesGram = ProductController.generatesGram(productType);
       }
       if (price !== undefined) updateData.price = price;
-      if (stockUnits !== undefined) updateData.stockUnits = stockUnits;
       if (photoUrl !== undefined) updateData.photoUrl = photoUrl;
       if (gender !== undefined) updateData.gender = gender;
       if (active !== undefined) updateData.active = active;
 
-      const product = await prisma.product.update({
-        where: { id },
-        data: updateData,
+      const product = await prisma.$transaction(async (tx) => {
+        if (stockUnits !== undefined) {
+          const existing = await tx.product.findUnique({ where: { id } });
+          if (!existing) throw AppError.notFound("Product not found");
+          const delta = Number(stockUnits) - existing.stockUnits;
+          if (delta !== 0) {
+            await tx.productMovement.create({
+              data: {
+                productId: id,
+                type: delta > 0 ? "IN" : "OUT",
+                quantity: Math.abs(delta),
+                reason: "ADJUSTMENT",
+                reference: "ajuste admin",
+              },
+            });
+          }
+          updateData.stockUnits = Number(stockUnits);
+        }
+        return tx.product.update({ where: { id }, data: updateData });
       });
 
       res.json({ success: true, data: product });

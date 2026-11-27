@@ -23,7 +23,7 @@ import {
 import { validate } from "../validators/validate";
 
 // express-rate-limit - Protege login contra fuerza bruta.
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,7 +31,7 @@ const loginLimiter = rateLimit({
   message: { success: false, message: "Demasiados intentos de login. Intenta de nuevo en 15 minutos." },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? "").toLowerCase()}`,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? "")}:${String(req.body?.email ?? "").toLowerCase()}`,
 });
 
 const registerLimiter = rateLimit({
@@ -48,7 +48,7 @@ const emailActionLimiter = rateLimit({
   message: { success: false, message: "Demasiadas solicitudes. Intenta de nuevo mas tarde." },
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => `${req.ip}:${String(req.body?.email ?? "").toLowerCase()}`,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? "")}:${String(req.body?.email ?? "").toLowerCase()}`,
 });
 
 const googleLimiter = rateLimit({

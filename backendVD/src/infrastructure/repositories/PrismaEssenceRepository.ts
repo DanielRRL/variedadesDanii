@@ -36,6 +36,7 @@ function toEntity(e: any): Essence {
     houseId: e.houseId ?? undefined,
     photoUrl: e.photoUrl ?? undefined,
     gender: e.gender as string,
+    stockMl: e.stockMl,
     house: e.house
       ? { id: e.house.id, name: e.house.name, handle: e.house.handle }
       : undefined,

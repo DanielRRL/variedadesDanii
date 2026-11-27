@@ -19,6 +19,7 @@ import prisma from "../../config/database";
 
 // AppError - Errores HTTP personalizados.
 import { AppError } from "../../utils/AppError";
+import { SALE_STATUSES } from "../../config/orderStatuses";
 
 // param - Helper de Express 5 para extraer params.
 import { param } from "../../utils/param";
@@ -75,7 +76,7 @@ export class AdminController {
       const yesterdayOrderCount = await prisma.order.count({
         where: {
           createdAt: { gte: yesterday, lt: today },
-          status: { in: ["PAID", "PREPARING", "READY", "SHIPPED", "DELIVERED"] },
+          status: { in: [...SALE_STATUSES] },
         },
       });
       const ordersTodayVsYesterday =
@@ -98,7 +99,7 @@ export class AdminController {
         where: {
           order: {
             createdAt: { gte: today, lt: tomorrow },
-            status: { in: ["PAID", "PREPARING", "READY", "SHIPPED", "DELIVERED"] },
+            status: { in: [...SALE_STATUSES] },
           },
         },
         include: {
@@ -110,7 +111,7 @@ export class AdminController {
 
       const revenueByEssence = new Map<string, number>();
       for (const item of topItems) {
-        const essName = item.product?.name ?? "Otro";
+        const essName = item.itemName || item.product?.name || "Otro";
         revenueByEssence.set(
           essName,
           (revenueByEssence.get(essName) || 0) + item.subtotal
@@ -359,7 +360,7 @@ export class AdminController {
         where: {
           order: {
             createdAt: { gte: from, lte: to },
-            status: { in: ["PAID", "PREPARING", "READY", "DELIVERED"] },
+            status: { in: [...SALE_STATUSES] },
           },
         },
         include: {

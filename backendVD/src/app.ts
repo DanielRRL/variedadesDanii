@@ -86,6 +86,8 @@ import { GramService } from "./application/services/GramService";
 import { GameTokenService } from "./application/services/GameTokenService";
 // SaleInvoiceService - Factura propia (no electronica).
 import { SaleInvoiceService } from "./application/services/SaleInvoiceService";
+// PricingService - Calculo centralizado de precios y descuentos.
+import { PricingService } from "./application/services/PricingService";
 // SalesService - Ventas presenciales (POS).
 import { SalesService } from "./application/services/SalesService";
 
@@ -270,23 +272,19 @@ export function createApp(): express.Application {
   const reportService = new ReportService();
   const loyaltyService = new LoyaltyService(loyaltyRepo, userRepo, emailService);
   const referralService = new ReferralService(referralRepo, loyaltyService, userRepo);
+  const pricingService = new PricingService(productRepo, essenceRepo);
   const gramService = new GramService(gramRepo, essenceRedemptionRepo, emailService);
   const gameTokenService = new GameTokenService(gameTokenRepo, gramService);
   const saleInvoiceService = new SaleInvoiceService(emailService, orderRepo);
   const salesService = new SalesService(
-    orderRepo,
-    productRepo,
-    inventoryService,
+    pricingService,
     gameTokenService,
     saleInvoiceService,
   );
 
   // 3. Instanciar casos de uso (inyectando repos y servicios)
   const createOrderUseCase = new CreateOrderUseCase(
-    orderRepo,
-    productRepo,
-    paymentRepo,
-    inventoryService,
+    pricingService,
     loyaltyService,
   );
   const earnPointsAfterOrderUseCase = new EarnPointsAfterOrderUseCase(
@@ -301,9 +299,9 @@ export function createApp(): express.Application {
   const essenceController = new EssenceController(essenceRepo, inventoryService);
   const bottleController = new BottleController(bottleRepo, inventoryService);
   const productController = new ProductController(productRepo);
-  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, orderStatusHistoryRepo, emailService, saleInvoiceService, gameTokenService);
+  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, orderStatusHistoryRepo, emailService, pricingService, loyaltyService, saleInvoiceService, gameTokenService);
   const inventoryController = new InventoryController(inventoryService);
-  const paymentController = new PaymentController(paymentRepo, orderRepo);
+  const paymentController = new PaymentController(paymentRepo, orderRepo, saleInvoiceService, gameTokenService);
   const adminController = new AdminController(adminService, reportService);
   const gramController = new GramController(gramService, gramRepo, essenceRedemptionRepo);
   const gameTokenController = new GameTokenController(gameTokenService, gameTokenRepo);

@@ -12,7 +12,11 @@ interface CartState {
 }
 
 interface CartActions {
-  addItem: (product: Product, quantity?: number) => void;
+  addItem: (
+    product: Product,
+    quantity?: number,
+    meta?: { essenceId?: string; oz?: number },
+  ) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, qty: number) => void;
   clearCart: () => void;
@@ -31,7 +35,7 @@ export const useCartStore = create<CartState & CartActions>()(
   paymentMethod: '',
   nequiPhone: '',
 
-  addItem: (product, quantity = 1) =>
+  addItem: (product, quantity = 1, meta) =>
     set((state) => {
       const existing = state.items.find((i) => i.productId === product.id);
       if (existing) {
@@ -47,6 +51,8 @@ export const useCartStore = create<CartState & CartActions>()(
       const qty = Math.min(quantity, MAX_QUANTITY_PER_ITEM);
       const item: CartItem = {
         productId: product.id,
+        essenceId: meta?.essenceId,
+        oz: meta?.oz,
         name: product.name,
         productType: product.productType,
         quantity: qty,

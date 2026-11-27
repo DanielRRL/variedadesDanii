@@ -12,31 +12,10 @@ import { POSController } from "../controllers/POSController";
 import { authMiddleware } from "../middleware/authMiddleware";
 import { roleMiddleware } from "../middleware/roleMiddleware";
 import { validate } from "../validators/validate";
+import { validateOrderItems } from "../validators/orderValidator";
 
-/** Validadores para crear una venta POS. */
 const createPOSSaleValidator = [
-  body("products")
-    .isArray({ min: 1 })
-    .withMessage("Se requiere al menos un producto"),
-  body("products.*.productId")
-    .notEmpty()
-    .isUUID()
-    .withMessage("productId debe ser UUID válido"),
-  body("products.*.quantity")
-    .isInt({ gt: 0 })
-    .withMessage("quantity debe ser mayor a 0"),
-  body("products.*.ozOverride")
-    .optional()
-    .isInt({ min: 1, max: 3 })
-    .withMessage("ozOverride debe ser 1, 2 o 3"),
-  body("products.*.essenceId")
-    .optional()
-    .isUUID()
-    .withMessage("essenceId debe ser UUID válido"),
-  body("products.*.mlQuantity")
-    .optional()
-    .isFloat({ gt: 0 })
-    .withMessage("mlQuantity debe ser mayor a 0"),
+  validateOrderItems,
   body("paymentMethod")
     .isIn(["CASH", "NEQUI", "DAVIPLATA", "BANCOLOMBIA", "TRANSFERENCIA"])
     .withMessage("Método de pago inválido"),
@@ -53,10 +32,19 @@ const createPOSSaleValidator = [
     .optional()
     .isEmail()
     .withMessage("Email inválido"),
+  body("walkInClientPhone")
+    .optional()
+    .matches(/^\+?\d{7,15}$/)
+    .withMessage("Teléfono inválido"),
   body("discount")
     .optional()
     .isFloat({ min: 0 })
     .withMessage("Descuento debe ser >= 0"),
+  body("extraGrams")
+    .optional()
+    .isInt({ min: 0, max: 100 })
+    .withMessage("extraGrams debe estar entre 0 y 100"),
+  body("isRefill").optional().isBoolean().withMessage("isRefill debe ser booleano"),
 ];
 
 export const createPOSRoutes = (posController: POSController): Router => {

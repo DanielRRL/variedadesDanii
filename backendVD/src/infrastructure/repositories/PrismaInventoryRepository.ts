@@ -14,6 +14,7 @@ import prisma from "../../config/database";
 
 // IInventoryRepository - Contrato para operaciones de inventario.
 import { IInventoryRepository } from "../../domain/repositories/IInventoryRepository";
+import { AppError } from "../../utils/AppError";
 
 export class PrismaInventoryRepository implements IInventoryRepository {
 
@@ -21,28 +22,16 @@ export class PrismaInventoryRepository implements IInventoryRepository {
   // Esencias (ml)
   // ---------------------------------------------------------------------------
 
-  /**
-   * Calcula el stock actual de una esencia en mililitros.
-   * Formula: SUM(ml donde type=IN) - SUM(ml donde type=OUT).
-   */
+  /** Stock actual de una esencia desde el saldo materializado. */
   async getEssenceStock(essenceId: string): Promise<number> {
-    const inMovements = await prisma.essenceMovement.aggregate({
-      where: { essenceId, type: "IN" },
-      _sum: { ml: true },
+    const essence = await prisma.essence.findUnique({
+      where: { id: essenceId },
+      select: { stockMl: true },
     });
-
-    const outMovements = await prisma.essenceMovement.aggregate({
-      where: { essenceId, type: "OUT" },
-      _sum: { ml: true },
-    });
-
-    const totalIn = inMovements._sum.ml || 0;
-    const totalOut = outMovements._sum.ml || 0;
-
-    return totalIn - totalOut;
+    return essence?.stockMl ?? 0;
   }
 
-  /** Registra un movimiento de ml de esencia (entrada o salida). */
+  /** Registra un movimiento de esencia y actualiza el saldo atomicamente. */
   async createEssenceMovement(data: {
     essenceId: string;
     type: string;
@@ -50,14 +39,36 @@ export class PrismaInventoryRepository implements IInventoryRepository {
     reason: string;
     reference?: string;
   }): Promise<any> {
-    return prisma.essenceMovement.create({
-      data: {
-        essenceId: data.essenceId,
-        type: data.type as any,
-        ml: data.ml,
-        reason: data.reason as any,
-        reference: data.reference,
-      },
+    return prisma.$transaction(async (tx) => {
+      if (data.type === "IN") {
+        const updated = await tx.essence.updateMany({
+          where: { id: data.essenceId },
+          data: { stockMl: { increment: data.ml } },
+        });
+        if (updated.count === 0) {
+          throw AppError.notFound("Esencia no encontrada");
+        }
+      } else {
+        const updated = await tx.essence.updateMany({
+          where: { id: data.essenceId, stockMl: { gte: data.ml } },
+          data: { stockMl: { decrement: data.ml } },
+        });
+        if (updated.count === 0) {
+          throw AppError.badRequest(
+            `Stock de esencia insuficiente. Solicitado: ${data.ml}ml`,
+          );
+        }
+      }
+
+      return tx.essenceMovement.create({
+        data: {
+          essenceId: data.essenceId,
+          type: data.type as any,
+          ml: data.ml,
+          reason: data.reason as any,
+          reference: data.reference,
+        },
+      });
     });
   }
 
@@ -73,28 +84,16 @@ export class PrismaInventoryRepository implements IInventoryRepository {
   // Frascos (unidades)
   // ---------------------------------------------------------------------------
 
-  /**
-   * Calcula el stock actual de un frasco en unidades.
-   * Formula: SUM(qty donde type=IN) - SUM(qty donde type=OUT).
-   */
+  /** Stock actual de un frasco desde el saldo materializado. */
   async getBottleStock(bottleId: string): Promise<number> {
-    const inMovements = await prisma.bottleMovement.aggregate({
-      where: { bottleId, type: "IN" },
-      _sum: { quantity: true },
+    const bottle = await prisma.bottle.findUnique({
+      where: { id: bottleId },
+      select: { stockUnits: true },
     });
-
-    const outMovements = await prisma.bottleMovement.aggregate({
-      where: { bottleId, type: "OUT" },
-      _sum: { quantity: true },
-    });
-
-    const totalIn = inMovements._sum.quantity || 0;
-    const totalOut = outMovements._sum.quantity || 0;
-
-    return totalIn - totalOut;
+    return bottle?.stockUnits ?? 0;
   }
 
-  /** Registra un movimiento de unidades de frascos (entrada o salida). */
+  /** Registra un movimiento de frascos y actualiza el saldo atomicamente. */
   async createBottleMovement(data: {
     bottleId: string;
     type: string;
@@ -102,14 +101,36 @@ export class PrismaInventoryRepository implements IInventoryRepository {
     reason: string;
     reference?: string;
   }): Promise<any> {
-    return prisma.bottleMovement.create({
-      data: {
-        bottleId: data.bottleId,
-        type: data.type as any,
-        quantity: data.quantity,
-        reason: data.reason as any,
-        reference: data.reference,
-      },
+    return prisma.$transaction(async (tx) => {
+      if (data.type === "IN") {
+        const updated = await tx.bottle.updateMany({
+          where: { id: data.bottleId },
+          data: { stockUnits: { increment: data.quantity } },
+        });
+        if (updated.count === 0) {
+          throw AppError.notFound("Frasco no encontrado");
+        }
+      } else {
+        const updated = await tx.bottle.updateMany({
+          where: { id: data.bottleId, stockUnits: { gte: data.quantity } },
+          data: { stockUnits: { decrement: data.quantity } },
+        });
+        if (updated.count === 0) {
+          throw AppError.badRequest(
+            `Stock de frascos insuficiente. Solicitado: ${data.quantity}`,
+          );
+        }
+      }
+
+      return tx.bottleMovement.create({
+        data: {
+          bottleId: data.bottleId,
+          type: data.type as any,
+          quantity: data.quantity,
+          reason: data.reason as any,
+          reference: data.reference,
+        },
+      });
     });
   }
 
@@ -131,23 +152,14 @@ export class PrismaInventoryRepository implements IInventoryRepository {
    * Los PERFUME no usan esta tabla; su stock se deriva de esencias y frascos.
    */
   async getProductStock(productId: string): Promise<number> {
-    const inMovements = await prisma.productMovement.aggregate({
-      where: { productId, type: "IN" },
-      _sum: { quantity: true },
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { stockUnits: true },
     });
-
-    const outMovements = await prisma.productMovement.aggregate({
-      where: { productId, type: "OUT" },
-      _sum: { quantity: true },
-    });
-
-    const totalIn = inMovements._sum.quantity || 0;
-    const totalOut = outMovements._sum.quantity || 0;
-
-    return totalIn - totalOut;
+    return product?.stockUnits ?? 0;
   }
 
-  /** Registra un movimiento de unidades de producto general. */
+  /** Registra un movimiento de producto y actualiza el saldo atomicamente. */
   async createProductMovement(data: {
     productId: string;
     type: string;
@@ -155,14 +167,36 @@ export class PrismaInventoryRepository implements IInventoryRepository {
     reason: string;
     reference?: string;
   }): Promise<any> {
-    return prisma.productMovement.create({
-      data: {
-        productId: data.productId,
-        type: data.type as any,
-        quantity: data.quantity,
-        reason: data.reason as any,
-        reference: data.reference,
-      },
+    return prisma.$transaction(async (tx) => {
+      if (data.type === "IN") {
+        const updated = await tx.product.updateMany({
+          where: { id: data.productId },
+          data: { stockUnits: { increment: data.quantity } },
+        });
+        if (updated.count === 0) {
+          throw AppError.notFound("Producto no encontrado");
+        }
+      } else {
+        const updated = await tx.product.updateMany({
+          where: { id: data.productId, stockUnits: { gte: data.quantity } },
+          data: { stockUnits: { decrement: data.quantity } },
+        });
+        if (updated.count === 0) {
+          throw AppError.badRequest(
+            `Stock de producto insuficiente. Solicitado: ${data.quantity}`,
+          );
+        }
+      }
+
+      return tx.productMovement.create({
+        data: {
+          productId: data.productId,
+          type: data.type as any,
+          quantity: data.quantity,
+          reason: data.reason as any,
+          reference: data.reference,
+        },
+      });
     });
   }
 

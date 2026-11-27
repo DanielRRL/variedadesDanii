@@ -29,6 +29,7 @@ import autoTable from "jspdf-autotable";
 
 // AppError - Para validacion de parametros de fecha.
 import { AppError } from "../../utils/AppError";
+import { SALE_STATUSES } from "../../config/orderStatuses";
 
 /** Maximo de dias permitidos en un reporte de ventas (evita queries enormes). */
 const MAX_DATE_RANGE_DAYS = 365;
@@ -68,7 +69,7 @@ export class ReportService {
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: filters.from, lte: toEndOfDay },
-        status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.SHIPPED, OrderStatus.DELIVERED] },
+        status: { in: [...SALE_STATUSES] },
       },
       include: {
         user: { select: { name: true, phone: true } },
@@ -86,7 +87,7 @@ export class ReportService {
     // cuando la query es compleja; el mismo patron usan los repositorios (PrismaOrderRepository).
     const rows = orders.map((order: any) => {
       const itemsSummary = order.items
-        .map((item: any) => `${item.product?.name ?? "Producto"} x${item.quantity}`)
+        .map((item: any) => `${item.itemName || item.product?.name || "Producto"} x${item.quantity}`)
         .join("; ");
 
       return {
@@ -154,7 +155,7 @@ export class ReportService {
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: filters.from, lte: toEndOfDay },
-        status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.SHIPPED, OrderStatus.DELIVERED] },
+        status: { in: [...SALE_STATUSES] },
       },
       include: {
         user: { select: { name: true, phone: true } },
@@ -208,7 +209,7 @@ export class ReportService {
     // ── Tabla detallada ───────────────────────────────────────────────────────
     const tableRows = orders.map((order: any) => {
       const itemsSummary = order.items
-        .map((item: any) => `${item.product?.name ?? "Producto"} x${item.quantity}`)
+        .map((item: any) => `${item.itemName || item.product?.name || "Producto"} x${item.quantity}`)
         .join(", ");
 
       return [
@@ -276,44 +277,31 @@ export class ReportService {
     const essences = await prisma.essence.findMany({
       where:   { active: true },
       orderBy: { name: "asc" },
-      select:  { id: true, name: true },
+      select:  { id: true, name: true, stockMl: true },
     });
 
-    // Para cada esencia, calcular stock como IN - OUT de sus movimientos.
-    const rows = await Promise.all(
-      essences.map(async (essence) => {
-        const inSum = await prisma.essenceMovement.aggregate({
-          where: { essenceId: essence.id, type: "IN" },
-          _sum:  { ml: true },
-        });
-        const outSum = await prisma.essenceMovement.aggregate({
-          where: { essenceId: essence.id, type: "OUT" },
-          _sum:  { ml: true },
-        });
+    const rows = essences.map((essence) => {
+      const stockMl = essence.stockMl;
+      const stockOz = (stockMl / 29.5735).toFixed(2);
+      const minStock = 200;
 
-        const stockMl  = (inSum._sum.ml ?? 0) - (outSum._sum.ml ?? 0);
-        const stockOz  = (stockMl / 29.5735).toFixed(2); // 1 oz = 29.5735 ml
-        const minStock = 200; // Umbral minimo de alerta para reabastecimiento.
+      let status: string;
+      if (stockMl >= 1000) {
+        status = "OK";
+      } else if (stockMl >= 200) {
+        status = "LOW";
+      } else {
+        status = "CRITICAL";
+      }
 
-        // Clasificar el estado del stock segun umbrales de negocio.
-        let status: string;
-        if (stockMl >= 1000) {
-          status = "OK";
-        } else if (stockMl >= 200) {
-          status = "LOW";
-        } else {
-          status = "CRITICAL";
-        }
-
-        return {
-          essence_name:      essence.name,
-          current_stock_ml:  stockMl.toString(),
-          current_stock_oz:  stockOz,
-          min_stock_ml:      minStock.toString(),
-          status,
-        };
-      })
-    );
+      return {
+        essence_name:      essence.name,
+        current_stock_ml:  stockMl.toString(),
+        current_stock_oz:  stockOz,
+        min_stock_ml:      minStock.toString(),
+        status,
+      };
+    });
 
     const stringifier = createObjectCsvStringifier({
       header: [
@@ -355,7 +343,7 @@ export class ReportService {
         loyaltyAccount: { select: { level: true, points: true } },
         orders: {
           where: {
-            status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.SHIPPED, OrderStatus.DELIVERED] },
+            status: { in: [...SALE_STATUSES] },
           },
           select:  { total: true, createdAt: true },
           orderBy: { createdAt: "desc" },

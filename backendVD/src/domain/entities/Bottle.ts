@@ -23,6 +23,7 @@ export interface BottleProps {
   type: BottleType;   // Tipo: STANDARD o LUXURY.
   material: string;   // Material del frasco (vidrio, ceramica, etc.).
   capacityMl: number; // Capacidad en mililitros.
+  stockUnits?: number; // Saldo materializado de frascos.
   active: boolean;    // Si esta disponible para uso.
   createdAt?: Date;
   updatedAt?: Date;
@@ -39,6 +40,7 @@ export class Bottle {
   public type: BottleType;
   public material: string;
   public capacityMl: number;
+  public stockUnits: number;
   public active: boolean;
   public readonly createdAt?: Date;
   public readonly updatedAt?: Date;
@@ -50,6 +52,7 @@ export class Bottle {
     this.type = props.type;
     this.material = props.material;
     this.capacityMl = props.capacityMl;
+    this.stockUnits = props.stockUnits ?? 0;
     this.active = props.active;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

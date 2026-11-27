@@ -55,7 +55,7 @@ export interface DashboardStats {
   lowStockEssences?: { name: string; stockMl: number; minStockGrams: number }[];
 }
 
-/** DIAN electronic invoice returned by GET /api/admin/invoices. */
+/** Factura propia devuelta por GET /api/admin/invoices. */
 export interface AdminInvoice {
   id: string;
   invoiceNumber?: string;
@@ -63,9 +63,7 @@ export interface AdminInvoice {
   orderNumber?: string;
   clientName?: string;
   amount: number;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED';
-  /** CUFE (Código Único de Factura Electrónica) — assigned when DIAN accepts the invoice. */
-  cufe?: string;
+  status: 'DRAFT' | 'SENT';
   createdAt: string;
 }
 
@@ -295,6 +293,10 @@ export interface Product {
  */
 export interface CartItem {
   productId: string;
+  /** Cuando la linea es una esencia del catalogo. */
+  essenceId?: string;
+  /** Onzas elegidas para una esencia. */
+  oz?: number;
   name: string;
   /** Product classification — used for display grouping and gram preview. */
   productType: Product['productType'];
@@ -314,8 +316,14 @@ export interface CartItem {
 /** A single product line within an order. */
 export interface OrderItem {
   id: string;
-  product: Product;
+  product?: Product | null;
+  essenceId?: string | null;
+  itemType: 'PRODUCT' | 'ESSENCE' | 'SERVICE';
+  /** Snapshot del nombre al momento de la compra. */
+  itemName: string;
   quantity: number;
+  oz?: number | null;
+  mlQuantity?: number | null;
   /** Price at the time of purchase (snapshot, not live catalog price). */
   unitPrice: number;
   subtotal: number;
@@ -334,8 +342,11 @@ export interface Order {
   total: number;
   paymentMethod: 'NEQUI' | 'DAVIPLATA' | 'BANCOLOMBIA' | 'BREB' | 'CASH' | 'TRANSFERENCIA';
   /** ONLINE = web order; REFILL = store refill; CASH_ON_DELIVERY = COD. */
-  type: 'ONLINE' | 'REFILL' | 'CASH_ON_DELIVERY';
+  type: 'ONLINE' | 'REFILL' | 'CASH_ON_DELIVERY' | 'IN_STORE';
   items: OrderItem[];
+  deliveryType?: 'PICKUP' | 'DELIVERY';
+  deliveryAddress?: string;
+  deliveryFee?: number;
   notes?: string;
   /** ISO 8601 timestamp string. */
   createdAt: string;
@@ -388,13 +399,18 @@ export interface OrderStatusHistory {
 
 /** Payload for POST /api/orders. */
 export interface CreateOrderInput {
-  products: { productId: string; quantity: number }[];
+  items?: Array<{
+    productId?: string;
+    essenceId?: string;
+    quantity: number;
+    oz?: number;
+  }>;
+  /** Formato legado; el backend lo acepta durante la transicion. */
+  products?: Array<{ productId: string; quantity: number }>;
   paymentMethod: Order['paymentMethod'];
   type: Order['type'];
-  /** Points the customer wants to redeem for a discount. */
-  pointsToRedeem?: number;
-  referralCode?: string;
-  /** Optional customer notes attached to the order. */
+  deliveryType?: 'PICKUP' | 'DELIVERY';
+  deliveryAddress?: string;
   notes?: string;
 }
 

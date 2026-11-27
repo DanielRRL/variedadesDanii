@@ -33,12 +33,16 @@ import { OrderStatus } from "../../domain/entities/Order";
 
 // logger - Para registrar fallos no bloqueantes en el flujo de fidelizacion.
 import logger from "../../utils/logger";
+import prisma from "../../config/database";
+import { getEssenceMlFromProductMl } from "../../config/pricing";
 
 // SaleInvoiceService - Genera la factura propia al confirmar el pago.
 import { SaleInvoiceService } from "../../application/services/SaleInvoiceService";
 
 // GameTokenService - Emite ficha de juego al confirmar el pago (PAID).
 import { GameTokenService } from "../../application/services/GameTokenService";
+import { PricingService } from "../../application/services/PricingService";
+import { LoyaltyService } from "../../application/services/LoyaltyService";
 
 export class OrderController {
   constructor(
@@ -47,6 +51,8 @@ export class OrderController {
     private readonly earnPointsUseCase: EarnPointsAfterOrderUseCase,
     private readonly orderStatusHistoryRepo: IOrderStatusHistoryRepository,
     private readonly emailService: IEmailService,
+    private readonly pricingService: PricingService,
+    private readonly loyaltyService: LoyaltyService,
     private readonly saleInvoiceService?: SaleInvoiceService,
     private readonly gameTokenService?: GameTokenService,
   ) {}
@@ -62,13 +68,47 @@ export class OrderController {
       const userId = req.userId!;
       const result = await this.createOrderUseCase.execute({
         userId,
-        addressId: req.body.addressId,
         type: req.body.type || "ONLINE",
         paymentMethod: req.body.paymentMethod,
         notes: req.body.notes,
-        products: req.body.products,
+        items: req.body.items ?? req.body.products,
+        deliveryType: req.body.deliveryType,
+        deliveryAddress: req.body.deliveryAddress,
       });
       res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** POST /orders/quote - Cotiza items y descuentos sin crear la orden. */
+  quote = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const deliveryType = (req.body.deliveryType ?? "PICKUP") as "PICKUP" | "DELIVERY";
+      if (deliveryType === "DELIVERY") {
+        const address = String(req.body.deliveryAddress ?? "").trim();
+        if (address.length < 10) {
+          throw AppError.badRequest("Delivery address is required");
+        }
+      }
+
+      const items = await this.pricingService.prepareItems(
+        req.body.items ?? req.body.products,
+      );
+      let loyaltyDiscountPct = 0;
+      if (req.userId) {
+        const account = await this.loyaltyService.getOrCreateAccount(req.userId);
+        loyaltyDiscountPct = account.discountPct;
+      }
+      const quote = this.pricingService.calculateTotals(items, {
+        deliveryType,
+        loyaltyDiscountPct,
+      });
+      res.json({ success: true, data: quote });
     } catch (error) {
       next(error);
     }
@@ -197,20 +237,124 @@ export class OrderController {
         );
       }
 
-      // -- Paso 3: Registrar la transicion en el historial ANTES de actualizar.
-      // El historial es append-only y sirve como pista de auditoria. Se crea
-      // antes del update para garantizar que si el update falla, el log no
-      // quede con una transicion que nunca ocurrio.
-      await this.orderStatusHistoryRepo.create({
-        orderId,
-        fromStatus: currentOrder.status as OrderStatus,
-        toStatus: newStatus,
-        changedById,
-        notes: req.body.notes,
-      });
+      // -- Paso 3: Actualizar estado, historial y pago en una transaccion.
+      const updatedOrder = await prisma.$transaction(async (tx) => {
+        const changed = await tx.order.updateMany({
+          where: { id: orderId, status: currentOrder.status as any },
+          data: { status: newStatus as any },
+        });
+        if (changed.count === 0) {
+          throw AppError.conflict("Order status changed by another request");
+        }
 
-      // -- Paso 4: Actualizar el estado del pedido.
-      const updatedOrder = await this.orderRepo.updateStatus(orderId, newStatus);
+        await tx.orderStatusHistory.create({
+          data: {
+            orderId,
+            fromStatus: currentOrder.status as any,
+            toStatus: newStatus as any,
+            changedById,
+            notes: req.body.notes,
+          },
+        });
+
+        if (newStatus === OrderStatus.PAID) {
+          await tx.payment.updateMany({
+            where: { orderId, status: "PENDING" },
+            data: {
+              status: "CONFIRMED",
+              confirmedById: changedById,
+              confirmedAt: new Date(),
+            },
+          });
+        }
+
+        if (newStatus === OrderStatus.CANCELLED) {
+          for (const item of currentOrder.items ?? []) {
+            const reference = `order-cancel:${orderId}`;
+            if (item.itemType === "ESSENCE" && item.essenceId) {
+              const ml = (item.mlQuantity ?? 0) * item.quantity;
+              await tx.essence.update({
+                where: { id: item.essenceId },
+                data: { stockMl: { increment: ml } },
+              });
+              await tx.essenceMovement.create({
+                data: {
+                  essenceId: item.essenceId,
+                  type: "IN",
+                  ml,
+                  reason: "RETURN",
+                  reference,
+                },
+              });
+            } else if (item.mlQuantity && item.essenceId) {
+              const ml = getEssenceMlFromProductMl(item.mlQuantity) * item.quantity;
+              await tx.essence.update({
+                where: { id: item.essenceId },
+                data: { stockMl: { increment: ml } },
+              });
+              await tx.essenceMovement.create({
+                data: {
+                  essenceId: item.essenceId,
+                  type: "IN",
+                  ml,
+                  reason: "RETURN",
+                  reference,
+                },
+              });
+              if (item.product?.bottleId) {
+                await tx.bottle.update({
+                  where: { id: item.product.bottleId },
+                  data: { stockUnits: { increment: item.quantity } },
+                });
+                await tx.bottleMovement.create({
+                  data: {
+                    bottleId: item.product.bottleId,
+                    type: "IN",
+                    quantity: item.quantity,
+                    reason: "RETURN",
+                    reference,
+                  },
+                });
+              }
+            } else if (item.itemType === "PRODUCT" && item.productId) {
+              await tx.product.update({
+                where: { id: item.productId },
+                data: { stockUnits: { increment: item.quantity } },
+              });
+              await tx.productMovement.create({
+                data: {
+                  productId: item.productId,
+                  type: "IN",
+                  quantity: item.quantity,
+                  reason: "RETURN",
+                  reference,
+                },
+              });
+            }
+          }
+
+          await tx.payment.updateMany({
+            where: { orderId, status: "CONFIRMED" },
+            data: { status: "REFUNDED", confirmedAt: new Date() },
+          });
+          await tx.payment.updateMany({
+            where: { orderId, status: "PENDING" },
+            data: { status: "FAILED" },
+          });
+          await tx.gameToken.updateMany({
+            where: { orderId, status: "PENDING" },
+            data: { status: "EXPIRED" },
+          });
+        }
+
+        return tx.order.findUnique({
+          where: { id: orderId },
+          include: { items: true, payment: true },
+        });
+      });
+      if (!updatedOrder) {
+        throw AppError.notFound("Order not found");
+      }
 
       // -- Paso 5: Acciones disparadas por el nuevo estado.
 
@@ -237,7 +381,7 @@ export class OrderController {
         setImmediate(async () => {
           try {
             if (invoiceSvc) {
-              await invoiceSvc.issueAndSend(orderId);
+              await invoiceSvc.issueAndSend(orderId, { awaitEmail: false });
             }
           } catch (err) {
             logger.warn("Failed to issue sale invoice on PAID", { orderId, error: err });

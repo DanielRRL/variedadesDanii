@@ -192,12 +192,20 @@ export default function CartPage() {
     setIsSubmitting(true);
     try {
       const orderRes = await createOrder({
-        products: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+        items: items.map((item) =>
+          item.essenceId
+            ? { essenceId: item.essenceId, oz: item.oz, quantity: item.quantity }
+            : { productId: item.productId, quantity: item.quantity },
+        ),
         paymentMethod: paymentMethod as Order['paymentMethod'],
         type: 'ONLINE',
-        notes: deliveryType === 'delivery' && deliveryAddress.trim()
-          ? `Entrega: ${deliveryAddress.trim()}`
-          : undefined,
+        deliveryType: deliveryType === 'delivery' ? 'DELIVERY' : 'PICKUP',
+        deliveryAddress:
+          deliveryType === 'delivery' ? deliveryAddress.trim() : undefined,
+        notes:
+          deliveryType === 'delivery' && deliveryAddress.trim()
+            ? `Entrega: ${deliveryAddress.trim()}`
+            : undefined,
       });
 
       const order: { id: string; orderNumber: string } =

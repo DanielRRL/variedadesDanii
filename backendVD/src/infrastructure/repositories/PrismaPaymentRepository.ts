@@ -17,8 +17,8 @@ export class PrismaPaymentRepository implements IPaymentRepository {
     method: string;
     status: string;
     amount: number;
-    gatewayRef?: string;
-    gatewayResponse?: any;
+    reference?: string;
+    notes?: string;
   }): Promise<any> {
     return prisma.payment.create({
       data: {
@@ -26,8 +26,8 @@ export class PrismaPaymentRepository implements IPaymentRepository {
         method: data.method as any,
         status: data.status as any,
         amount: data.amount,
-        gatewayRef: data.gatewayRef,
-        gatewayResponse: data.gatewayResponse,
+        reference: data.reference,
+        notes: data.notes,
       },
     });
   }
@@ -40,17 +40,25 @@ export class PrismaPaymentRepository implements IPaymentRepository {
     });
   }
 
-  /** Actualiza estado del pago y opcionalmente guarda respuesta del gateway. */
+  /** Actualiza manualmente el estado del pago y su trazabilidad. */
   async updateStatus(
     id: string,
-    status: string,
-    gatewayResponse?: any
+    data: {
+      status: string;
+      reference?: string;
+      notes?: string;
+      confirmedById?: string;
+      confirmedAt?: Date;
+    },
   ): Promise<any> {
     return prisma.payment.update({
       where: { id },
       data: {
-        status: status as any,
-        ...(gatewayResponse && { gatewayResponse }),
+        status: data.status as any,
+        ...(data.reference !== undefined && { reference: data.reference }),
+        ...(data.notes !== undefined && { notes: data.notes }),
+        ...(data.confirmedById !== undefined && { confirmedById: data.confirmedById }),
+        ...(data.confirmedAt !== undefined && { confirmedAt: data.confirmedAt }),
       },
     });
   }

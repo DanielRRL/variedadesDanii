@@ -15,11 +15,14 @@ import { authMiddleware } from "../middleware/authMiddleware";
 
 // roleMiddleware - Restringe acceso por rol.
 import { roleMiddleware } from "../middleware/roleMiddleware";
+import { optionalAuth } from "../middleware/optionalAuthMiddleware";
 
 // Validadores de ordenes: creacion y actualizacion de estado.
 import {
   createOrderValidator,
+  quoteOrderValidator,
   updateOrderStatusValidator,
+  validateOrderItems,
 } from "../validators/orderValidator";
 
 // validate - Middleware que revisa errores de express-validator.
@@ -41,12 +44,23 @@ export const createOrderRoutes = (
 ): Router => {
   const router = Router();
 
-  // Todas las rutas de ordenes requieren autenticacion
+  // Cotizacion publica; si hay token verificado aplica descuento de nivel.
+  router.post(
+    "/quote",
+    optionalAuth,
+    validateOrderItems,
+    quoteOrderValidator,
+    validate,
+    orderController.quote
+  );
+
+  // A partir de aqui, todas las rutas requieren autenticacion
   router.use(authMiddleware);
 
   // Crear orden: validar campos -> revisar errores -> crear
   router.post(
     "/",
+    validateOrderItems,
     createOrderValidator,
     validate,
     orderController.create

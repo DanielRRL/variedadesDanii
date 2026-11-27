@@ -138,15 +138,19 @@ export default function EssenceDetailPage() {
   const handleAddToCart = () => {
     if (!essence || !canAddToCart) return;
 
-    addItem({
-      id: essence.id,
-      name: essence.name,
-      productType: 'ESSENCE_CATALOG' as Product['productType'],
-      price: essencePrice,
-      active: true,
-      stockUnits: 999,
-      photoUrl: essence.photoUrl,
-    } as Product);
+    addItem(
+      {
+        id: essence.id,
+        name: essence.name,
+        productType: 'ESSENCE_CATALOG' as Product['productType'],
+        price: essencePrice,
+        active: true,
+        stockUnits: 999,
+        photoUrl: essence.photoUrl,
+      } as Product,
+      1,
+      { essenceId: essence.id, oz: effectiveOz },
+    );
 
     showToast(`¡${essence.name} agregado al carrito!`);
   };

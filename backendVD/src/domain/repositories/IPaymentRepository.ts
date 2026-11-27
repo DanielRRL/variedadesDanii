@@ -8,17 +8,26 @@
 export interface IPaymentRepository {
   /** Crea un registro de pago asociado a un pedido. */
   create(data: {
-    orderId: string;        // FK al pedido.
-    method: string;         // Metodo: NEQUI, DAVIPLATA, BANCOLOMBIA, CASH.
-    status: string;         // Estado: PENDING, CONFIRMED, FAILED, REFUNDED.
-    amount: number;         // Monto total a pagar.
-    gatewayRef?: string;    // Referencia del gateway de pago.
-    gatewayResponse?: any;  // Respuesta completa del gateway (JSON).
+    orderId: string;
+    method: string;
+    status: string;
+    amount: number;
+    reference?: string;
+    notes?: string;
   }): Promise<any>;
 
   /** Busca el pago asociado a un pedido. */
   findByOrderId(orderId: string): Promise<any | null>;
 
-  /** Actualiza el estado de un pago (ej: PENDING -> CONFIRMED). */
-  updateStatus(id: string, status: string, gatewayResponse?: any): Promise<any>;
+  /** Actualiza manualmente el estado de un pago. */
+  updateStatus(
+    id: string,
+    data: {
+      status: string;
+      reference?: string;
+      notes?: string;
+      confirmedById?: string;
+      confirmedAt?: Date;
+    },
+  ): Promise<any>;
 }
