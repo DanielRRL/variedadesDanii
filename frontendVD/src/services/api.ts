@@ -87,7 +87,7 @@ api.interceptors.response.use(
       'success' in response.data &&
       'data' in response.data
     ) {
-      const { success, data, ...rest } = response.data;
+      const { data, ...rest } = response.data;
       const extraKeys = Object.keys(rest);
       if (extraKeys.length > 0) {
         if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
