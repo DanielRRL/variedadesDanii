@@ -16,13 +16,11 @@
   --font-display: 'Playfair Display', serif;
 }
 
-/* ── Page wrapper (Scroll Container) ─────────────────────────────────────── */
+/* ── Page wrapper ─────────────────────────────────────────────────────────── */
 
 .home-page {
-  height: 100svh;
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;
+  min-height: 100svh;
+  overflow-x: hidden;
   background-color: var(--bg);
   font-family: var(--font-body);
 }
@@ -31,8 +29,6 @@
 
 .home-section {
   min-height: 100svh;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 
 /* Last section accounts for fixed BottomTabBar (~80px) */
