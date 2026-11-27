@@ -441,7 +441,7 @@ export interface CreateOrderInput {
 /** Payload for POST /api/pos/sales — register a new in-store sale. */
 export interface POSSaleInput {
   products: { productId: string; quantity: number; ozOverride?: number; essenceId?: string; mlQuantity?: number }[];
-  paymentMethod: 'CASH' | 'NEQUI' | 'DAVIPLATA' | 'BANCOLOMBIA' | 'TRANSFERENCIA';
+  paymentMethod: 'CASH' | 'NEQUI' | 'BREB';
   userId?: string;
   walkInClientName?: string;
   walkInClientEmail?: string;

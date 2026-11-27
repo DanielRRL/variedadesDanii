@@ -26,7 +26,7 @@ import {
 import { clsx } from 'clsx';
 import { cartItemLineId, useCartStore } from '../stores/cartStore';
 import { createOrder, getEssences, getProducts, quoteOrder } from '../services/api';
-import { ONLINE_PAYMENT_METHODS } from '../config/business';
+import { BUSINESS, ONLINE_PAYMENT_METHODS } from '../config/business';
 import { queryKeys } from '../services/queryKeys';
 import type { CartItem, Product, Essence } from '../types';
 import { formatCOP } from '../utils/format';
@@ -537,7 +537,7 @@ export default function CartPage() {
           {paymentMethod && (
             <p className="text-[11px] text-muted text-center mt-2">
               Transfiere a{' '}
-              <span className="font-semibold text-text-primary">300 383 7442</span>
+              <span className="font-semibold text-text-primary">{BUSINESS.phone}</span>
               {' · '}Nequi / Bre-B · Variedades DANII
             </p>
           )}

@@ -51,9 +51,7 @@ const PRODUCT_TYPES: Record<string, string> = {
 const PAYMENT_METHODS = [
   { value: 'CASH' as const, label: 'Efectivo' },
   { value: 'NEQUI' as const, label: 'Nequi' },
-  { value: 'DAVIPLATA' as const, label: 'Daviplata' },
-  { value: 'BANCOLOMBIA' as const, label: 'Bancolombia' },
-  { value: 'TRANSFERENCIA' as const, label: 'Transferencia' },
+  { value: 'BREB' as const, label: 'Bre-B' },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────

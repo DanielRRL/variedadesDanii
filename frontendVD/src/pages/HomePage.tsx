@@ -19,6 +19,7 @@ import { queryKeys } from '../services/queryKeys';
 import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { StoreFooter } from '../components/layout/StoreFooter';
 import { gramProgress } from '../utils/priceCalculator';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import { Seo } from '../components/seo/Seo';
@@ -130,6 +131,7 @@ export default function HomePage() {
         addRef={addRef}
       />
 
+      <StoreFooter />
       <BottomTabBar />
     </div>
   );

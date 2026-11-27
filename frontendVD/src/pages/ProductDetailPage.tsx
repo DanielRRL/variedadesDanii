@@ -15,7 +15,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft, Share2, AlertCircle, RefreshCw,
-  Check, Minus, Plus, Info, ShoppingBag, Heart,
+  Check, Minus, Plus, Info, ShoppingBag, Heart, MessageCircle,
 } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { clsx } from 'clsx';
@@ -29,7 +29,7 @@ import { getImageSrc } from '../utils/imageUtils';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
 import { Seo } from '../components/seo/Seo';
 import { productJsonLd } from '../utils/structuredData';
-import { BUSINESS } from '../config/business';
+import { BUSINESS, productWhatsappUrl } from '../config/business';
 import type { Product } from '../types';
 import '../css/ProductDetailPage.css';
 
@@ -130,6 +130,15 @@ export default function ProductDetailPage() {
     } else {
       navigate('/catalogo');
     }
+  };
+
+  const handleWhatsApp = () => {
+    if (!product) return;
+    window.open(
+      productWhatsappUrl(product.name, window.location.href),
+      '_blank',
+      'noopener,noreferrer',
+    );
   };
 
   const handleAdd = () => {
@@ -313,6 +322,14 @@ export default function ProductDetailPage() {
                       : `${product.stockUnits} disponibles`}
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={handleWhatsApp}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-pink"
+              >
+                <MessageCircle size={14} /> Consultar disponibilidad por WhatsApp
+              </button>
             </div>
 
             {/* ── SECTION 4 — Description card ───────────────────────────── */}

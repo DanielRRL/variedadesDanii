@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Check, Mail, ShieldCheck, Loader2, ArrowLeft } from 'lucide-react';
 import axios from 'axios';
 import { resetPassword } from '../../services/api';
+import { BUSINESS } from '../../config/business';
 import { useToastStore } from '../../stores/toastStore';
 import AuthLayout from '../../components/auth/AuthLayout';
 import '../../css/ResetPasswordPage.css';
@@ -135,7 +136,7 @@ export default function ResetPasswordPage() {
 
         <div className="warning-card">
           <p className="warning-text">
-            Si no solicitaste este cambio, contacta soporte inmediatamente: <strong>300 383 7442</strong>
+            Si no solicitaste este cambio, contacta soporte inmediatamente: <strong>{BUSINESS.phone}</strong>
           </p>
         </div>
       </AuthLayout>

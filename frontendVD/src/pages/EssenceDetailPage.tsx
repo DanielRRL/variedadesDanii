@@ -19,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft, Heart, Share2, Star,
   TestTube,
-  ShoppingCart, AlertCircle, RefreshCw,
+  ShoppingCart, AlertCircle, RefreshCw, MessageCircle,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { getEssenceById } from '../services/api';
@@ -37,7 +37,7 @@ import {
 import { getImageSrc } from '../utils/imageUtils';
 import { Seo } from '../components/seo/Seo';
 import { essenceJsonLd } from '../utils/structuredData';
-import { BUSINESS } from '../config/business';
+import { BUSINESS, productWhatsappUrl } from '../config/business';
 import type { Essence, Product } from '../types';
 import styles from './EssenceDetailPage.module.css';
 
@@ -156,6 +156,15 @@ export default function EssenceDetailPage() {
     );
 
     showToast(`¡${essence.name} agregado al carrito!`);
+  };
+
+  const handleWhatsApp = () => {
+    if (!essence) return;
+    window.open(
+      productWhatsappUrl(essence.name, window.location.href),
+      '_blank',
+      'noopener,noreferrer',
+    );
   };
 
   const handleHeart = async () => {
@@ -387,6 +396,14 @@ export default function EssenceDetailPage() {
             : effectiveOz === 0
             ? 'Selecciona una cantidad'
             : 'Agregar al Carrito'}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleWhatsApp}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-brand-pink py-3 text-sm font-semibold text-brand-pink"
+        >
+          <MessageCircle size={18} /> Consultar por WhatsApp
         </button>
 
         {isOutOfStock && (

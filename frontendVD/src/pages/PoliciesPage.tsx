@@ -5,7 +5,7 @@ import { BottomTabBar } from '../components/layout/BottomTabBar';
 import { Seo } from '../components/seo/Seo';
 import { BUSINESS, whatsappUrl } from '../config/business';
 
-type PolicyKey = 'terminos' | 'privacidad';
+type PolicyKey = 'terminos' | 'privacidad' | 'envios' | 'cambios';
 
 const CONTENT: Record<PolicyKey, { title: string; intro: string; sections: { title: string; body: string }[] }> = {
   terminos: {
@@ -72,11 +72,59 @@ const CONTENT: Record<PolicyKey, { title: string; intro: string; sections: { tit
       },
     ],
   },
+
+  envios: {
+    title: 'Envíos y entregas',
+    intro:
+      'Entregamos en Armenia y coordinas todo por WhatsApp. También puedes recoger tu pedido en el local sin costo.',
+    sections: [
+      {
+        title: 'Domicilio en Armenia',
+        body:
+          'El domicilio tiene un costo de $5.000 COP y se muestra antes de confirmar el pedido. Coordinamos la entrega por WhatsApp una vez validemos el pago.',
+      },
+      {
+        title: 'Recogida en tienda',
+        body:
+          `Puedes recoger en ${BUSINESS.address}. El horario es lunes a sábado de 9:00 a.m. a 7:00 p.m. y domingo de 10:00 a.m. a 2:00 p.m.`,
+      },
+      {
+        title: 'Tiempos',
+        body:
+          'Preparamos el pedido después de confirmar el pago. Los tiempos pueden variar según disponibilidad y volumen de pedidos; te informamos por WhatsApp si hay alguna novedad.',
+      },
+    ],
+  },
+  cambios: {
+    title: 'Cambios y devoluciones',
+    intro:
+      'Queremos que recibas tu pedido en buen estado. Si hay un error o un producto defectuoso, contáctanos para resolverlo.',
+    sections: [
+      {
+        title: 'Reportar un problema',
+        body:
+          'Escríbenos por WhatsApp con tu número de pedido y una foto del producto. Revisaremos el caso y te indicaremos cómo proceder.',
+      },
+      {
+        title: 'Productos de perfumería',
+        body:
+          'Por higiene, las esencias y productos abiertos o usados no tienen cambio, salvo defecto de fábrica o error en el pedido. Los productos sin abrir pueden evaluarse dentro de las primeras 48 horas.',
+      },
+      {
+        title: 'Cancelaciones',
+        body:
+          'Puedes cancelar antes de que el pedido sea preparado. Si ya fue pagado, aplican las verificaciones del caso y el reembolso se coordina por el mismo medio de pago.',
+      },
+    ],
+  },
 };
 
 export default function PoliciesPage() {
   const { policy } = useParams<{ policy: string }>();
-  const key: PolicyKey = policy === 'privacidad' ? 'privacidad' : 'terminos';
+  const key: PolicyKey =
+    policy === 'privacidad' || policy === 'envios' || policy === 'cambios'
+      ? policy
+      : 'terminos';
   const content = CONTENT[key];
 
   return (

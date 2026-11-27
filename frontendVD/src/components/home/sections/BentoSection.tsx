@@ -28,7 +28,7 @@ const BENTO_CARDS: BentoCard[] = [
   {
     Icon: CreditCard,
     title: 'Pagos sin comisión',
-    desc: 'Nequi, Bancolombia o Bre-B con confirmación inmediata.',
+    desc: 'Paga con Nequi o Bre-B y confirma tu pedido por WhatsApp.',
     accent: 'blue',
     featured: false,
   },

@@ -17,7 +17,7 @@ import { validateOrderItems } from "../validators/orderValidator";
 const createPOSSaleValidator = [
   validateOrderItems,
   body("paymentMethod")
-    .isIn(["CASH", "NEQUI", "DAVIPLATA", "BANCOLOMBIA", "TRANSFERENCIA"])
+    .isIn(["CASH", "NEQUI", "BREB"])
     .withMessage("Método de pago inválido"),
   body("userId")
     .optional()
