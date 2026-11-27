@@ -26,6 +26,7 @@ import { AppError } from "../../utils/AppError";
 
 // logger - Logger centralizado Winston.
 import logger from "../../utils/logger";
+import prisma from "../../config/database";
 
 // ---------------------------------------------------------------------------
 // Constantes de reglas de negocio del programa de fidelizacion
@@ -40,8 +41,14 @@ export const FIRST_PURCHASE_BONUS = 500;
 /** Bonus de puntos por cada devolucion de frasco procesada. */
 export const BOTTLE_RETURN_BONUS = 200;
 
+/** Valor en COP de un punto al canjearlo. 1 punto = $0,01 (1% cashback). */
+export const POINT_VALUE_COP = 0.01;
+
+/** Minimo de puntos para canjear. */
+export const MIN_REDEEM_POINTS = 1000;
+
 /** Bonus de puntos otorgado a ambas partes cuando se usa un codigo de referido. */
-export const REFERRAL_BONUS = 150;
+export const REFERRAL_BONUS = 1000;
 
 /** Cantidad de ordenes DELIVERED necesarias para alcanzar el nivel PREFERRED. */
 export const PREFERRED_THRESHOLD = 5;
@@ -156,29 +163,100 @@ export class LoyaltyService {
     userId: string,
     data: { points: number; orderId: string }
   ): Promise<void> {
-    if (data.points <= 0) {
-      throw AppError.badRequest("Points to redeem must be a positive integer.");
+    if (!Number.isInteger(data.points) || data.points < MIN_REDEEM_POINTS) {
+      throw AppError.badRequest(
+        `Debes canjear al menos ${MIN_REDEEM_POINTS} puntos.`,
+      );
     }
 
     const account = await this.loyaltyRepo.findAccountByUserId(userId);
     if (!account) {
       throw AppError.notFound("Loyalty account not found for this user.");
     }
-
     if (account.points < data.points) {
       throw AppError.badRequest(
         `Insufficient points. Available: ${account.points}, Requested: ${data.points}.`
       );
     }
 
-    // Deducir puntos y registrar transaccion atomicamente via repo
-    await this.loyaltyRepo.earnPointsAtomically(account.id!, -data.points, {
-      type: LoyaltyTxType.REDEEM,
-      reason: "Puntos canjeados como descuento en orden",
-      referenceId: data.orderId,
+    const order = await prisma.order.findUnique({
+      where: { id: data.orderId },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        subtotal: true,
+        discount: true,
+        total: true,
+        invoiceNumber: true,
+      },
+    });
+    if (!order || order.userId !== userId) {
+      throw AppError.notFound("Order not found for this user.");
+    }
+    if (order.status !== "PENDING" || order.invoiceNumber) {
+      throw AppError.badRequest("Points can only be redeemed on a pending order.");
+    }
+
+    const maxDiscount = Math.round(order.subtotal * 0.2);
+    const remaining = Math.max(0, maxDiscount - order.discount);
+    const requestedDiscount = this.calculatePointsDiscount(data.points);
+    const discountAmount = Math.min(requestedDiscount, remaining);
+    const pointsUsed = Math.min(
+      data.points,
+      Math.floor(discountAmount / POINT_VALUE_COP),
+    );
+    if (pointsUsed < MIN_REDEEM_POINTS) {
+      throw AppError.badRequest(
+        "The order does not have enough discount capacity for these points.",
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.loyaltyAccount.updateMany({
+        where: { id: account.id!, points: { gte: pointsUsed } },
+        data: { points: { decrement: pointsUsed } },
+      });
+      if (updated.count === 0) {
+        throw AppError.badRequest("Insufficient points.");
+      }
+      await tx.loyaltyTransaction.create({
+        data: {
+          accountId: account.id!,
+          type: "REDEEM",
+          points: -pointsUsed,
+          reason: "Puntos canjeados como descuento en orden",
+          referenceId: data.orderId,
+        },
+      });
+      await tx.orderDiscount.create({
+        data: {
+          orderId: data.orderId,
+          type: "POINTS_REDEEM",
+          percentage: 0,
+          amount: discountAmount,
+          description: `${pointsUsed} puntos canjeados`,
+        },
+      });
+      await tx.order.update({
+        where: { id: data.orderId },
+        data: {
+          discount: { increment: discountAmount },
+          total: { decrement: discountAmount },
+        },
+      });
+      await tx.payment.updateMany({
+        where: { orderId: data.orderId, status: "PENDING" },
+        data: { amount: { decrement: discountAmount } },
+      });
     });
 
-    logger.info("Points redeemed", { userId, points: data.points, orderId: data.orderId });
+    logger.info("Points redeemed", {
+      userId,
+      points: pointsUsed,
+      orderId: data.orderId,
+      discountAmount,
+    });
   }
 
   /**
@@ -253,6 +331,55 @@ export class LoyaltyService {
    */
   calculatePointsForOrder(orderTotal: number): number {
     return Math.floor(orderTotal * POINTS_PER_PESO);
+  }
+
+  /** Convierte puntos a un descuento en COP. */
+  calculatePointsDiscount(points: number): number {
+    return Math.round(points * POINT_VALUE_COP);
+  }
+
+  /**
+   * Calcula cuantos puntos se pueden aplicar realmente a una orden,
+   * respetando el tope global de descuento del 20%.
+   */
+  calculateOrderPointsRedemption(
+    account: LoyaltyAccount,
+    pointsRequested: number,
+    subtotal: number,
+    productBase: number,
+  ): { pointsUsed: number; discountAmount: number } {
+    if (pointsRequested <= 0) {
+      return { pointsUsed: 0, discountAmount: 0 };
+    }
+    if (!Number.isInteger(pointsRequested) || pointsRequested < MIN_REDEEM_POINTS) {
+      throw AppError.badRequest(
+        `Debes canjear al menos ${MIN_REDEEM_POINTS} puntos.`,
+      );
+    }
+    if (account.points < pointsRequested) {
+      throw AppError.badRequest(
+        `Insufficient points. Available: ${account.points}, Requested: ${pointsRequested}.`,
+      );
+    }
+
+    const levelAmount = Math.round(
+      productBase * ((account.discountPct ?? 0) / 100),
+    );
+    const maxDiscount = Math.round(subtotal * 0.2);
+    const remaining = Math.max(0, maxDiscount - levelAmount);
+    const requestedAmount = this.calculatePointsDiscount(pointsRequested);
+    const discountAmount = Math.min(requestedAmount, remaining);
+    const pointsUsed = Math.min(
+      pointsRequested,
+      Math.floor(discountAmount / POINT_VALUE_COP),
+    );
+
+    if (pointsUsed < MIN_REDEEM_POINTS) {
+      throw AppError.badRequest(
+        "La orden no tiene capacidad de descuento suficiente para esos puntos.",
+      );
+    }
+    return { pointsUsed, discountAmount };
   }
 
   /**

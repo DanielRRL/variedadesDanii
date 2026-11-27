@@ -30,6 +30,9 @@ export interface ProductProps {
   price: number;              // Precio en pesos colombianos.
   /** Género al que va dirigido: MUJER, HOMBRE o UNISEX. */
   gender?: string;
+  productType?: string;
+  generatesGram?: boolean;
+  stockUnits?: number;
   active: boolean;            // Si esta disponible para venta.
   createdAt?: Date;
   updatedAt?: Date;
@@ -51,6 +54,9 @@ export class Product {
   public mlQuantity?: number | null;
   public price: number;
   public gender: string;
+  public productType: string;
+  public generatesGram: boolean;
+  public stockUnits: number;
   public active: boolean;
   public readonly createdAt?: Date;
   public readonly updatedAt?: Date;
@@ -82,6 +88,9 @@ export class Product {
     this.mlQuantity = props.mlQuantity;
     this.price = props.price;
     this.gender = props.gender ?? "UNISEX";
+    this.productType = props.productType ?? "LOTION";
+    this.generatesGram = props.generatesGram ?? true;
+    this.stockUnits = props.stockUnits ?? 0;
     this.active = props.active;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

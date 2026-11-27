@@ -127,33 +127,42 @@ export class GramService {
         currentGrams: account.currentGrams,
         requestedGrams: data.grams,
       });
+      if (account.currentGrams >= MAX_GRAMS) {
+        const redemption = await this.autoConvertToOunce(userId);
+        return { newBalance: 0, ozCompleted: true, redemptionCreated: redemption };
+      }
       return { newBalance: account.currentGrams, ozCompleted: false };
     }
 
     // Paso 4-5: Incrementar gramos y registrar historial atomicamente via repo
-    await this.gramRepo.earnGramsAtomically(account.id!, actualGramsAdded, {
-      sourceType: data.sourceType,
-      description: data.description,
-      referenceId: data.referenceId,
-    });
+    const updatedAccount = await this.gramRepo.earnGramsAtomically(
+      account.id!,
+      actualGramsAdded,
+      {
+        sourceType: data.sourceType,
+        description: data.description,
+        referenceId: data.referenceId,
+      },
+    );
+    const realBalance = updatedAccount.currentGrams;
 
     logger.info("Gramos acumulados", {
       userId,
       sourceType: data.sourceType,
       requested: data.grams,
       actual: actualGramsAdded,
-      newBalance,
+      newBalance: realBalance,
     });
 
     // Paso 6: Si el balance llego a 13, convertir automaticamente a 1 oz
     let redemptionCreated: EssenceRedemption | undefined;
-    if (newBalance === MAX_GRAMS) {
+    if (realBalance === MAX_GRAMS) {
       redemptionCreated = await this.autoConvertToOunce(userId);
     }
 
     return {
-      newBalance: redemptionCreated ? 0 : newBalance,
-      ozCompleted: newBalance === MAX_GRAMS,
+      newBalance: redemptionCreated ? 0 : realBalance,
+      ozCompleted: realBalance === MAX_GRAMS,
       redemptionCreated,
     };
   }
@@ -183,11 +192,17 @@ export class GramService {
     }
 
     return prisma.$transaction(async (tx) => {
-      // Paso 1-2: Descontar 13 gramos y registrar atomicamente
-      await tx.gramAccount.update({
-        where: { id: account.id },
-        data: { currentGrams: { decrement: GRAMS_PER_OZ } },
+      // Paso 1-2: Descontar 13 gramos solo si aun estan disponibles.
+      const discounted = await tx.gramAccount.updateMany({
+        where: { id: account.id, currentGrams: { gte: GRAMS_PER_OZ } },
+        data: {
+          currentGrams: { decrement: GRAMS_PER_OZ },
+          totalRedeemed: { increment: GRAMS_PER_OZ },
+        },
       });
+      if (discounted.count === 0) {
+        throw AppError.badRequest("No hay 13 gramos disponibles para convertir.");
+      }
       await tx.gramTransaction.create({
         data: {
           accountId: account.id!,
@@ -263,15 +278,25 @@ export class GramService {
       description: `Canje parcial: ${gramsToRedeem}g por "${essenceName}"`,
     });
 
-    // Paso 5: Crear el registro de canje con onzas proporcionales
+    // Paso 5: Crear el registro de canje con onzas proporcionales.
+    // Si falla, se devuelven los gramos para no perder saldo.
     const ozRedeemed = gramsToRedeem / GRAMS_PER_OZ;
-    const redemption = await this.essenceRedemptionRepo.create({
-      userId,
-      gramsUsed:  gramsToRedeem,
-      ozRedeemed,
-      essenceName,
-      essenceId,
-    });
+    let redemption: EssenceRedemption;
+    try {
+      redemption = await this.essenceRedemptionRepo.create({
+        userId,
+        gramsUsed:  gramsToRedeem,
+        ozRedeemed,
+        essenceName,
+        essenceId,
+      });
+    } catch (error) {
+      await this.gramRepo.earnGramsAtomically(account.id!, gramsToRedeem, {
+        sourceType: GramSourceType.ADMIN_ADJUSTMENT,
+        description: "Reversion: fallo al crear canje parcial",
+      });
+      throw error;
+    }
 
     logger.info("Canje parcial de gramos realizado", {
       userId,
@@ -380,6 +405,10 @@ export class GramService {
       description: `Ajuste admin: ${reason}`,
       referenceId: adminId,
     });
+
+    if (updated.currentGrams >= MAX_GRAMS) {
+      await this.autoConvertToOunce(userId);
+    }
 
     logger.info("Ajuste admin de gramos", {
       userId,

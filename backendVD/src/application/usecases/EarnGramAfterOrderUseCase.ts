@@ -14,7 +14,6 @@
 
 // Repositorios.
 import { IOrderRepository } from "../../domain/repositories/IOrderRepository";
-import { IProductRepository } from "../../domain/repositories/IProductRepository";
 import { IGramRepository } from "../../domain/repositories/IGramRepository";
 
 // Servicios.
@@ -25,11 +24,11 @@ import { GramSourceType } from "../../domain/entities/GramAccount";
 
 // Logger.
 import logger from "../../utils/logger";
+import prisma from "../../config/database";
 
 export class EarnGramAfterOrderUseCase {
   constructor(
     private readonly orderRepo: IOrderRepository,
-    private readonly productRepo: IProductRepository,
     private readonly gramRepo: IGramRepository,
     private readonly gramService: GramService,
   ) {}
@@ -50,12 +49,15 @@ export class EarnGramAfterOrderUseCase {
         logger.warn("EarnGramAfterOrderUseCase: pedido no encontrado o sin items", { orderId });
         return;
       }
+      if (order.gramsAwardedAt) {
+        logger.info("EarnGramAfterOrderUseCase: gramos ya acreditados", { orderId });
+        return;
+      }
 
       // Paso 2: Contar productos que generan gramos
       let gramEligibleCount = 0;
       for (const item of order.items) {
-        const product = await this.productRepo.findById(item.productId);
-        if (product && (product as any).generatesGram === true) {
+        if (item.itemType === "PRODUCT" && item.product?.generatesGram) {
           gramEligibleCount += item.quantity;
         }
       }
@@ -74,6 +76,51 @@ export class EarnGramAfterOrderUseCase {
       // Paso 4: Incrementar totalPurchases en la billetera
       const account = await this.gramService.getOrCreateAccount(userId);
       await this.gramRepo.incrementTotalPurchases(account.id!);
+      await prisma.order.update({
+        where: { id: orderId },
+        data: { gramsAwardedAt: new Date() },
+      });
+
+      // Progreso de reto semanal: una compra entregada cuenta una vez.
+      const now = new Date();
+      const challenge = await prisma.weeklyChallenge.findFirst({
+        where: {
+          active: true,
+          weekStart: { lte: now },
+          weekEnd: { gte: now },
+        },
+        orderBy: { weekStart: "desc" },
+      });
+      if (challenge) {
+        const progress = await prisma.userChallengeProgress.upsert({
+          where: {
+            userId_challengeId: { userId, challengeId: challenge.id },
+          },
+          create: {
+            userId,
+            challengeId: challenge.id,
+            purchasesCount: 1,
+          },
+          update: { purchasesCount: { increment: 1 } },
+        });
+        if (
+          !progress.completed &&
+          progress.purchasesCount >= challenge.requiredPurchases
+        ) {
+          const completed = await prisma.userChallengeProgress.updateMany({
+            where: { id: progress.id, completed: false },
+            data: { completed: true, completedAt: new Date() },
+          });
+          if (completed.count === 1) {
+            await this.gramService.earnGrams(userId, {
+              sourceType: GramSourceType.WEEKLY_CHALLENGE,
+              grams: challenge.gramReward,
+              description: `Reto completado: ${challenge.description}`,
+              referenceId: `challenge:${challenge.id}`,
+            });
+          }
+        }
+      }
 
       logger.info("EarnGramAfterOrderUseCase completado", {
         orderId,

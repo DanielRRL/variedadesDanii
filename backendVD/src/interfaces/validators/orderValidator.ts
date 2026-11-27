@@ -55,6 +55,10 @@ export const quoteOrderValidator = [
     .isString()
     .isLength({ max: 300 })
     .withMessage("deliveryAddress max 300 characters"),
+  body("pointsToRedeem")
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage("pointsToRedeem must be a non-negative integer"),
 ];
 
 export const createOrderValidator = [
@@ -76,6 +80,10 @@ export const createOrderValidator = [
     .isString()
     .isLength({ max: 300 })
     .withMessage("deliveryAddress max 300 characters"),
+  body("pointsToRedeem")
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage("pointsToRedeem must be a non-negative integer"),
 ];
 
 /** Validacion de actualizacion de estado de orden. */

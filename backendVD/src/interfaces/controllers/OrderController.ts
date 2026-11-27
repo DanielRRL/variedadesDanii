@@ -21,6 +21,7 @@ import { param } from "../../utils/param";
 
 // EarnPointsAfterOrderUseCase - Acredita puntos al marcar una orden como entregada.
 import { EarnPointsAfterOrderUseCase } from "../../application/usecases/EarnPointsAfterOrderUseCase";
+import { EarnGramAfterOrderUseCase } from "../../application/usecases/EarnGramAfterOrderUseCase";
 
 // IOrderStatusHistoryRepository - Registra el log inmutable de transiciones de estado.
 import { IOrderStatusHistoryRepository } from "../../domain/repositories/IOrderStatusHistoryRepository";
@@ -49,6 +50,7 @@ export class OrderController {
     private readonly createOrderUseCase: CreateOrderUseCase,
     private readonly orderRepo: IOrderRepository,
     private readonly earnPointsUseCase: EarnPointsAfterOrderUseCase,
+    private readonly earnGramUseCase: EarnGramAfterOrderUseCase,
     private readonly orderStatusHistoryRepo: IOrderStatusHistoryRepository,
     private readonly emailService: IEmailService,
     private readonly pricingService: PricingService,
@@ -74,6 +76,7 @@ export class OrderController {
         items: req.body.items ?? req.body.products,
         deliveryType: req.body.deliveryType,
         deliveryAddress: req.body.deliveryAddress,
+        pointsToRedeem: req.body.pointsToRedeem,
       });
       res.status(201).json({ success: true, data: result });
     } catch (error) {
@@ -104,9 +107,32 @@ export class OrderController {
         const account = await this.loyaltyService.getOrCreateAccount(req.userId);
         loyaltyDiscountPct = account.discountPct;
       }
+      let extraDiscounts: any[] = [];
+      if (req.userId && req.body.pointsToRedeem) {
+        const account = await this.loyaltyService.getOrCreateAccount(req.userId);
+        const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+        const productBase = items
+          .filter((item) => item.itemType === "PRODUCT")
+          .reduce((sum, item) => sum + item.subtotal, 0);
+        const redemption = this.loyaltyService.calculateOrderPointsRedemption(
+          account,
+          Number(req.body.pointsToRedeem),
+          subtotal,
+          productBase,
+        );
+        if (redemption.discountAmount > 0) {
+          extraDiscounts = [{
+            type: "POINTS_REDEEM",
+            percentage: 0,
+            amount: redemption.discountAmount,
+            description: `${redemption.pointsUsed} puntos canjeados`,
+          }];
+        }
+      }
       const quote = this.pricingService.calculateTotals(items, {
         deliveryType,
         loyaltyDiscountPct,
+        extraDiscounts,
       });
       res.json({ success: true, data: quote });
     } catch (error) {
@@ -361,13 +387,19 @@ export class OrderController {
       // 5a. DELIVERED: hooks post-entrega (puntos y gramos) sin bloquear la respuesta.
       if (newStatus === OrderStatus.DELIVERED) {
         const pointsUC = this.earnPointsUseCase;
+        const gramUC = this.earnGramUseCase;
         const userId = currentOrder.userId;
 
         setImmediate(async () => {
           try {
             await pointsUC.execute(orderId, userId);
           } catch (err) {
-            logger.error("Error post-delivery hook", { orderId, err });
+            logger.error("Error post-delivery points hook", { orderId, err });
+          }
+          try {
+            await gramUC.execute(orderId, userId);
+          } catch (err) {
+            logger.error("Error post-delivery grams hook", { orderId, err });
           }
         });
       }

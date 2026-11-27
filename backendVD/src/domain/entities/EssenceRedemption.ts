@@ -24,6 +24,8 @@ export interface EssenceRedemptionProps {
   adminNotes?: string | null;  // Notas del admin al entregar.
   deliveredById?: string | null; // Admin que proceso la entrega.
   deliveredAt?: Date | null;
+  cancelledById?: string | null;
+  cancelledAt?: Date | null;
   createdAt?: Date;
 }
 
@@ -39,6 +41,8 @@ export class EssenceRedemption {
   public adminNotes?: string | null;
   public deliveredById?: string | null;
   public deliveredAt?: Date | null;
+  public cancelledById?: string | null;
+  public cancelledAt?: Date | null;
   public readonly createdAt?: Date;
 
   constructor(props: EssenceRedemptionProps) {
@@ -52,6 +56,8 @@ export class EssenceRedemption {
     this.adminNotes    = props.adminNotes    ?? null;
     this.deliveredById = props.deliveredById ?? null;
     this.deliveredAt   = props.deliveredAt   ?? null;
+    this.cancelledById = props.cancelledById ?? null;
+    this.cancelledAt   = props.cancelledAt   ?? null;
     this.createdAt     = props.createdAt;
   }
 }

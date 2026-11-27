@@ -448,6 +448,10 @@ model Order {
   invoiceIssuedAt   DateTime?     @map("invoice_issued_at")
   /// Fecha del ultimo envio exitoso de la factura por correo
   invoiceEmailedAt  DateTime?     @map("invoice_emailed_at")
+  /// Marca de idempotencia para no acreditar puntos dos veces por orden
+  pointsAwardedAt   DateTime?     @map("points_awarded_at")
+  /// Marca de idempotencia para no acreditar gramos dos veces por orden
+  gramsAwardedAt    DateTime?     @map("grams_awarded_at")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
@@ -663,7 +667,8 @@ model ReferralUsage {
   /// Nuevo usuario que utilizo el codigo
   newUser      User         @relation(fields: [newUserId], references: [id])
 
-  @@index([newUserId])
+  @@unique([newUserId])
+  @@index([referralCodeId])
   @@map("referral_usages")
 }
 
@@ -815,6 +820,7 @@ model GameToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([orderId])
   @@index([userId])
   @@index([status])
   @@index([expiresAt])
@@ -843,6 +849,8 @@ model EssenceRedemption {
   /// Admin que proceso la entrega.
   deliveredById String?                 @map("delivered_by_id")
   deliveredAt   DateTime?               @map("delivered_at")
+  cancelledById String?                 @map("cancelled_by_id")
+  cancelledAt   DateTime?               @map("cancelled_at")
   createdAt     DateTime                @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

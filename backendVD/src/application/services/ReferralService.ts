@@ -132,7 +132,8 @@ export class ReferralService {
     // Ejecutar todas las operaciones de referido en una transaccion atomica:
     // createUsage + earnPoints (ambos) + incrementUsageCount + markRewardGiven.
     // Si cualquier paso falla, todo el bloque se revierte evitando estado inconsistente.
-    await prisma.$transaction(async (tx) => {
+    try {
+      await prisma.$transaction(async (tx) => {
       // Registrar el uso del codigo
       const usage = await tx.referralUsage.create({
         data: {
@@ -184,7 +185,13 @@ export class ReferralService {
         where: { id: usage.id },
         data: { rewardGiven: true },
       });
-    });
+      });
+    } catch (error: any) {
+      if (error?.code === "P2002") {
+        throw AppError.conflict("You have already used a referral code.");
+      }
+      throw error;
+    }
 
     logger.info("Referral code applied", {
       code:        code.toUpperCase(),

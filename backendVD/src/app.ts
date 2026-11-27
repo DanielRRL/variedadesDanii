@@ -96,6 +96,8 @@ import { SalesService } from "./application/services/SalesService";
 import { CreateOrderUseCase } from "./application/usecases/CreateOrderUseCase";
 // EarnPointsAfterOrderUseCase - Acredita puntos de fidelizacion al entregar.
 import { EarnPointsAfterOrderUseCase } from "./application/usecases/EarnPointsAfterOrderUseCase";
+// EarnGramAfterOrderUseCase - Acredita gramos al entregar.
+import { EarnGramAfterOrderUseCase } from "./application/usecases/EarnGramAfterOrderUseCase";
 
 // --- Controladores: manejan HTTP y delegan a servicios/casos de uso ---
 import { AuthController } from "./interfaces/controllers/AuthController";
@@ -276,11 +278,6 @@ export function createApp(): express.Application {
   const gramService = new GramService(gramRepo, essenceRedemptionRepo, emailService);
   const gameTokenService = new GameTokenService(gameTokenRepo, gramService);
   const saleInvoiceService = new SaleInvoiceService(emailService, orderRepo);
-  const salesService = new SalesService(
-    pricingService,
-    gameTokenService,
-    saleInvoiceService,
-  );
 
   // 3. Instanciar casos de uso (inyectando repos y servicios)
   const createOrderUseCase = new CreateOrderUseCase(
@@ -292,14 +289,26 @@ export function createApp(): express.Application {
     orderRepo,
     userRepo,
   );
+  const earnGramAfterOrderUseCase = new EarnGramAfterOrderUseCase(
+    orderRepo,
+    gramRepo,
+    gramService,
+  );
+  const salesService = new SalesService(
+    pricingService,
+    gameTokenService,
+    saleInvoiceService,
+    earnPointsAfterOrderUseCase,
+    earnGramAfterOrderUseCase,
+  );
 
   // 4. Instanciar controladores (inyectando servicios, casos de uso, repos)
-  const authController = new AuthController(authService);
+  const authController = new AuthController(authService, referralService);
   const userController = new UserController(userRepo);
   const essenceController = new EssenceController(essenceRepo, inventoryService);
   const bottleController = new BottleController(bottleRepo, inventoryService);
   const productController = new ProductController(productRepo);
-  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, orderStatusHistoryRepo, emailService, pricingService, loyaltyService, saleInvoiceService, gameTokenService);
+  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, earnGramAfterOrderUseCase, orderStatusHistoryRepo, emailService, pricingService, loyaltyService, saleInvoiceService, gameTokenService);
   const inventoryController = new InventoryController(inventoryService);
   const paymentController = new PaymentController(paymentRepo, orderRepo, saleInvoiceService, gameTokenService);
   const adminController = new AdminController(adminService, reportService);

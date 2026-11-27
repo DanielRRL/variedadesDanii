@@ -24,6 +24,7 @@ export interface CreateOrderInput {
   items: PricingItemInput[];
   deliveryType?: DeliveryType;
   deliveryAddress?: string;
+  pointsToRedeem?: number;
 }
 
 export class CreateOrderUseCase {
@@ -43,9 +44,29 @@ export class CreateOrderUseCase {
 
     const prepared = await this.pricingService.prepareItems(input.items);
     const loyalty = await this.loyaltyService.getOrCreateAccount(input.userId);
+
+    const subtotal = prepared.reduce((sum, item) => sum + item.subtotal, 0);
+    const productBase = prepared
+      .filter((item) => item.itemType === "PRODUCT")
+      .reduce((sum, item) => sum + item.subtotal, 0);
+    const pointsRedemption = this.loyaltyService.calculateOrderPointsRedemption(
+      loyalty,
+      Number(input.pointsToRedeem ?? 0),
+      subtotal,
+      productBase,
+    );
+    const extraDiscounts = pointsRedemption.discountAmount > 0
+      ? [{
+          type: "POINTS_REDEEM" as const,
+          percentage: 0,
+          amount: pointsRedemption.discountAmount,
+          description: `${pointsRedemption.pointsUsed} puntos canjeados`,
+        }]
+      : [];
     const quote = this.pricingService.calculateTotals(prepared, {
       deliveryType,
       loyaltyDiscountPct: loyalty.discountPct,
+      extraDiscounts,
     });
 
     const orderNumber = await generateOrderNumber();
@@ -159,6 +180,25 @@ export class CreateOrderUseCase {
           discounts: true,
         },
       });
+
+      if (pointsRedemption.pointsUsed > 0) {
+        const deducted = await tx.loyaltyAccount.updateMany({
+          where: { id: loyalty.id!, points: { gte: pointsRedemption.pointsUsed } },
+          data: { points: { decrement: pointsRedemption.pointsUsed } },
+        });
+        if (deducted.count === 0) {
+          throw AppError.badRequest("Insufficient points.");
+        }
+        await tx.loyaltyTransaction.create({
+          data: {
+            accountId: loyalty.id!,
+            type: "REDEEM",
+            points: -pointsRedemption.pointsUsed,
+            reason: "Puntos canjeados como descuento en orden",
+            referenceId: newOrder.id,
+          },
+        });
+      }
 
       // Movimientos de inventario como auditoria de los saldos ya descontados.
       for (const item of prepared) {

@@ -29,6 +29,8 @@ function mapRedemption(r: any): EssenceRedemption {
     adminNotes:    r.adminNotes,
     deliveredById: r.deliveredById,
     deliveredAt:   r.deliveredAt,
+    cancelledById: r.cancelledById,
+    cancelledAt:   r.cancelledAt,
     createdAt:     r.createdAt,
   });
 }

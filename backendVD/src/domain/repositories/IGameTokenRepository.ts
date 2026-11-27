@@ -43,7 +43,17 @@ export interface IGameTokenRepository {
    * @param gameType - Tipo de juego elegido (ROULETTE o PUZZLE).
    * @param gramsWon - Gramos ganados en la partida.
    */
-  markAsUsed(tokenId: string, gameType: GameType, gramsWon: number): Promise<GameToken>;
+  markAsUsedIfPending(
+    tokenId: string,
+    gameType: GameType,
+    gramsWon: number,
+  ): Promise<boolean>;
+
+  /** Devuelve una ficha a PENDING si la acreditacion de gramos fallo. */
+  revertToPending(tokenId: string): Promise<void>;
+
+  /** Marca una ficha vencida como EXPIRED. */
+  markExpired(tokenId: string): Promise<void>;
 
   /**
    * Marca como EXPIRED todas las fichas PENDING cuya fecha limite ya paso.

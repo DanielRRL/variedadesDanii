@@ -10,10 +10,15 @@ import { Request, Response, NextFunction } from "express";
 
 // AuthService - Servicio de negocio para registro/login/verificacion/reset con JWT.
 import { AuthService } from "../../application/services/AuthService";
+import { ReferralService } from "../../application/services/ReferralService";
+import logger from "../../utils/logger";
 
 export class AuthController {
   /** Recibe AuthService inyectado desde app.ts. */
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly referralService: ReferralService,
+  ) {}
 
   /** POST /auth/register - Registra un usuario nuevo y retorna token. */
   register = async (
@@ -23,6 +28,19 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const result = await this.authService.register(req.body);
+      if (typeof req.body.referralCode === "string" && req.body.referralCode.trim()) {
+        try {
+          await this.referralService.applyReferralCode(
+            req.body.referralCode.trim(),
+            result.user.id,
+          );
+        } catch (error) {
+          logger.warn("Referral code could not be applied at registration", {
+            userId: result.user.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
       res.status(201).json({
         success: true,
         data: result,

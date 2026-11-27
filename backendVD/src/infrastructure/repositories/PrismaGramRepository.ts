@@ -193,33 +193,56 @@ export class PrismaGramRepository implements IGramRepository {
       referenceId?: string;
     }
   ): Promise<GramAccount> {
-    const result = await prisma.$transaction(async (tx) => {
-      const account = await tx.gramAccount.update({
-        where: { id: accountId },
-        data: gramsDelta > 0
-          ? {
-              currentGrams: { increment: gramsDelta },
-              totalEarned: { increment: gramsDelta },
-            }
-          : {
-              currentGrams: { decrement: -gramsDelta },
-              totalRedeemed: { increment: -gramsDelta },
-            },
-      });
+    const MAX_GRAMS = 13;
 
-      await tx.gramTransaction.create({
-        data: {
-          accountId,
-          sourceType: data.sourceType as any,
-          gramsDelta,
-          description: data.description,
-          referenceId: data.referenceId,
-        },
-      });
+    return prisma.$transaction(async (tx) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const account = await tx.gramAccount.findUnique({
+          where: { id: accountId },
+        });
+        if (!account) {
+          throw AppError.notFound("Billetera de gramos no encontrada.");
+        }
 
-      return mapAccount(account);
+        const next = gramsDelta > 0
+          ? Math.min(MAX_GRAMS, account.currentGrams + gramsDelta)
+          : account.currentGrams + gramsDelta;
+        if (next < 0) {
+          throw AppError.badRequest("Gramos insuficientes.");
+        }
+        if (next === account.currentGrams) {
+          return mapAccount(account);
+        }
+
+        const actualDelta = next - account.currentGrams;
+        const updated = await tx.gramAccount.updateMany({
+          where: { id: accountId, currentGrams: account.currentGrams },
+          data: {
+            currentGrams: next,
+            ...(actualDelta > 0 && { totalEarned: { increment: actualDelta } }),
+            ...(actualDelta < 0 && { totalRedeemed: { increment: -actualDelta } }),
+          },
+        });
+        if (updated.count === 0) {
+          continue;
+        }
+
+        await tx.gramTransaction.create({
+          data: {
+            accountId,
+            sourceType: data.sourceType as any,
+            gramsDelta: actualDelta,
+            description: data.description,
+            referenceId: data.referenceId,
+          },
+        });
+
+        const result = await tx.gramAccount.findUnique({ where: { id: accountId } });
+        return mapAccount(result!);
+      }
+
+      throw AppError.conflict("No se pudo actualizar la billetera de gramos.");
     });
-
-    return result;
   }
+
 }

@@ -5,7 +5,7 @@ import {
   Gift, ClipboardList, History, ShieldCheck, ChevronDown, ChevronUp, ArrowLeft,
 } from 'lucide-react';
 import axios from 'axios';
-import { register, applyReferral } from '../../services/api';
+import { register } from '../../services/api';
 import { useToastStore } from '../../stores/toastStore';
 import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
 import AuthLayout from '../../components/auth/AuthLayout';
@@ -135,14 +135,13 @@ export default function RegisterPage() {
   const passwordMatch = password === confirmPassword && confirmPassword.length > 0;
   const score = strength(password);
 
-  async function handleReferralBlur() {
-    if (!referralCode.trim()) return;
-    try {
-      await applyReferral(referralCode.trim());
-      setReferralValid(true);
-    } catch {
-      setReferralValid(false);
+  function handleReferralBlur() {
+    const code = referralCode.trim();
+    if (!code) {
+      setReferralValid(null);
+      return;
     }
+    setReferralValid(/^[A-Za-z0-9]{4,20}$/.test(code));
   }
 
   function handleStep1(e: React.FormEvent) {

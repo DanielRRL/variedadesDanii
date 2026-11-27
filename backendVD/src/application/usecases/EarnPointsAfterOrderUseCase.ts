@@ -23,6 +23,7 @@ import { AppError } from "../../utils/AppError";
 
 // logger - Logger centralizado Winston.
 import logger from "../../utils/logger";
+import prisma from "../../config/database";
 
 export class EarnPointsAfterOrderUseCase {
   /**
@@ -59,6 +60,10 @@ export class EarnPointsAfterOrderUseCase {
     if (!order) {
       throw AppError.notFound(`Order ${orderId} not found.`);
     }
+    if (order.pointsAwardedAt) {
+      logger.info("Points already awarded for order", { orderId, userId });
+      return;
+    }
 
     // Paso 2: Calcular puntos base por el total de la orden
     const basePoints = this.loyaltyService.calculatePointsForOrder(order.total);
@@ -91,5 +96,10 @@ export class EarnPointsAfterOrderUseCase {
       });
       logger.info("First purchase bonus awarded", { userId, bonus: FIRST_PURCHASE_BONUS });
     }
+
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { pointsAwardedAt: new Date() },
+    });
   }
 }

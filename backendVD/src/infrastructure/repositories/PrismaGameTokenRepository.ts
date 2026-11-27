@@ -41,6 +41,7 @@ export class PrismaGameTokenRepository implements IGameTokenRepository {
       where: {
         userId,
         status: "PENDING",
+        expiresAt: { gt: new Date() },
       },
     });
   }
@@ -53,14 +54,24 @@ export class PrismaGameTokenRepository implements IGameTokenRepository {
     orderId: string;
     expiresAt: Date;
   }): Promise<GameToken> {
-    const r = await prisma.gameToken.create({
-      data: {
-        userId:    data.userId,
-        orderId:   data.orderId,
-        expiresAt: data.expiresAt,
-      },
-    });
-    return mapToken(r);
+    try {
+      const r = await prisma.gameToken.create({
+        data: {
+          userId:    data.userId,
+          orderId:   data.orderId,
+          expiresAt: data.expiresAt,
+        },
+      });
+      return mapToken(r);
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        const existing = await prisma.gameToken.findUnique({
+          where: { orderId: data.orderId },
+        });
+        if (existing) return mapToken(existing);
+      }
+      throw err;
+    }
   }
 
   /**
@@ -79,32 +90,47 @@ export class PrismaGameTokenRepository implements IGameTokenRepository {
     return records.map(mapToken);
   }
 
-  /**
-   * Marca una ficha como USED con el tipo de juego y gramos ganados.
-   * Lanza AppError 404 si la ficha no existe.
-   */
-  async markAsUsed(
+  /** Consume una ficha solo si sigue PENDING y vigente. */
+  async markAsUsedIfPending(
     tokenId: string,
     gameType: GameType,
-    gramsWon: number
-  ): Promise<GameToken> {
-    try {
-      const r = await prisma.gameToken.update({
-        where: { id: tokenId },
-        data: {
-          status:   "USED",
-          gameType,
-          gramsWon,
-          playedAt: new Date(),
-        },
-      });
-      return mapToken(r);
-    } catch (err: any) {
-      if (err?.code === "P2025") {
-        throw AppError.notFound("Ficha de juego no encontrada.");
-      }
-      throw err;
-    }
+    gramsWon: number,
+  ): Promise<boolean> {
+    const result = await prisma.gameToken.updateMany({
+      where: {
+        id: tokenId,
+        status: "PENDING",
+        expiresAt: { gt: new Date() },
+      },
+      data: {
+        status: "USED",
+        gameType,
+        gramsWon,
+        playedAt: new Date(),
+      },
+    });
+    return result.count === 1;
+  }
+
+  /** Devuelve una ficha a PENDING tras un fallo de acreditacion. */
+  async revertToPending(tokenId: string): Promise<void> {
+    await prisma.gameToken.updateMany({
+      where: { id: tokenId, status: "USED" },
+      data: {
+        status: "PENDING",
+        gameType: null,
+        gramsWon: 0,
+        playedAt: null,
+      },
+    });
+  }
+
+  /** Marca una ficha vencida como EXPIRED. */
+  async markExpired(tokenId: string): Promise<void> {
+    await prisma.gameToken.updateMany({
+      where: { id: tokenId, status: "PENDING" },
+      data: { status: "EXPIRED" },
+    });
   }
 
   /**

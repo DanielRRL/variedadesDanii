@@ -16,6 +16,8 @@ import { AppError } from "../../utils/AppError";
 import logger from "../../utils/logger";
 import { GRAM_PRICE, OZ_TO_ML, getEssenceMlFromProductMl } from "../../config/pricing";
 import { generateOrderNumber } from "../../utils/orderNumber";
+import { EarnPointsAfterOrderUseCase } from "../usecases/EarnPointsAfterOrderUseCase";
+import { EarnGramAfterOrderUseCase } from "../usecases/EarnGramAfterOrderUseCase";
 
 export interface POSSaleInput {
   items?: Array<{
@@ -65,6 +67,8 @@ export class SalesService {
     private readonly pricingService: PricingService,
     private readonly gameTokenService: GameTokenService,
     private readonly saleInvoiceService: SaleInvoiceService,
+    private readonly earnPointsUseCase: EarnPointsAfterOrderUseCase,
+    private readonly earnGramUseCase: EarnGramAfterOrderUseCase,
   ) {}
 
   async createPOSSale(input: POSSaleInput): Promise<POSSaleResult> {
@@ -308,6 +312,16 @@ export class SalesService {
           orderId: order.id,
           error,
         });
+      }
+      try {
+        await this.earnPointsUseCase.execute(order.id, input.userId);
+      } catch (error) {
+        logger.warn("Error acreditando puntos en POS", { orderId: order.id, error });
+      }
+      try {
+        await this.earnGramUseCase.execute(order.id, input.userId);
+      } catch (error) {
+        logger.warn("Error acreditando gramos en POS", { orderId: order.id, error });
       }
     }
 

@@ -164,14 +164,14 @@ describe("LoyaltyService", () => {
   // ── 4. redeemPoints — canje de puntos ────────────────────────────────────
 
   it("debe lanzar AppError 400 al intentar canjear mas puntos de los disponibles", async () => {
-    // Arrange: la cuenta tiene solo 100 puntos pero se piden 500.
-    const account = makeAccount({ points: 100 });
+    // Arrange: la cuenta tiene 5.000 puntos pero se piden 6.000.
+    const account = makeAccount({ points: 5000 });
     (loyaltyRepo.findAccountByUserId as ReturnType<typeof vi.fn>)
       .mockResolvedValue(account);
 
     // Act & Assert
     await expect(
-      service.redeemPoints("user-uuid-1", { points: 500, orderId: "order-uuid-1" })
+      service.redeemPoints("user-uuid-1", { points: 6000, orderId: "order-uuid-1" })
     ).rejects.toMatchObject({
       statusCode: 400,
       message:    expect.stringContaining("Insufficient points"),

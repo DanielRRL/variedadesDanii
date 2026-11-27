@@ -88,6 +88,9 @@ export class ProductController {
         mlQuantity: category === "PERFUME" ? mlQuantity : undefined,
         price,
         gender: "UNISEX",
+        productType: "LOTION",
+        generatesGram: category !== "PERFUME",
+        stockUnits: 0,
         active: true,
         isPerfume: () => category === "PERFUME",
       });

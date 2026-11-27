@@ -153,25 +153,37 @@ export class GameTokenService {
       throw AppError.badRequest("Esta ficha ya fue usada o expiro.");
     }
     if (token.isExpired()) {
-      // Marcar como expirada antes de lanzar error
-      await this.gameTokenRepo.markAsUsed(tokenId, gameType, 0);
+      await this.gameTokenRepo.markExpired(tokenId);
       throw AppError.badRequest("Esta ficha ha expirado.");
     }
 
     // Paso 2: Calcular gramos ganados segun tipo de juego
     const gramsWon = this.resolveWeightedRandom(gameType);
 
-    // Paso 3: Acreditar gramos via GramService PRIMERO (antes de marcar usada)
-    const sourceType = GAME_SOURCE_MAP[gameType] ?? GramSourceType.GAME_ROULETTE;
-    const result = await this.gramService.earnGrams(userId, {
-      sourceType,
-      grams:       gramsWon,
-      description: `Juego ${gameType}: ganaste ${gramsWon}g`,
-      referenceId: tokenId,
-    });
+    // Paso 3: Consumir la ficha de forma atomica antes de acreditar.
+    const claimed = await this.gameTokenRepo.markAsUsedIfPending(
+      tokenId,
+      gameType,
+      gramsWon,
+    );
+    if (!claimed) {
+      throw AppError.conflict("Esta ficha ya fue usada o expiro.");
+    }
 
-    // Paso 4: Marcar la ficha como usada (despues de acreditar)
-    await this.gameTokenRepo.markAsUsed(tokenId, gameType, gramsWon);
+    // Paso 4: Acreditar gramos; si falla, devolver la ficha a PENDING.
+    const sourceType = GAME_SOURCE_MAP[gameType] ?? GramSourceType.GAME_ROULETTE;
+    let result;
+    try {
+      result = await this.gramService.earnGrams(userId, {
+        sourceType,
+        grams:       gramsWon,
+        description: `Juego ${gameType}: ganaste ${gramsWon}g`,
+        referenceId: tokenId,
+      });
+    } catch (error) {
+      await this.gameTokenRepo.revertToPending(tokenId);
+      throw error;
+    }
 
     logger.info("Juego completado", {
       userId,

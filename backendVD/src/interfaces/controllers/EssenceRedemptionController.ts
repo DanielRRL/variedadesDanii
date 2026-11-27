@@ -128,11 +128,33 @@ export class EssenceRedemptionController {
         throw AppError.badRequest("reason is required to cancel a redemption.");
       }
 
-      // Cancelar canje y devolver gramos atomicamente
+      const existing = await prisma.essenceRedemption.findUnique({
+        where: { id: redemptionId },
+      });
+      if (!existing) {
+        throw AppError.notFound("Canje de esencia no encontrado.");
+      }
+      if (existing.status !== "PENDING_DELIVERY") {
+        throw AppError.conflict(
+          `No se puede cancelar un canje en estado ${existing.status}.`,
+        );
+      }
+
+      const gramAccount = await prisma.gramAccount.findUnique({
+        where: { userId: existing.userId },
+      });
+      if (!gramAccount) {
+        throw AppError.notFound("Billetera de gramos no encontrada.");
+      }
+      if (gramAccount.currentGrams + existing.gramsUsed > 13) {
+        throw AppError.conflict(
+          "La devolucion superaria el maximo de 13 gramos. Ajusta el saldo antes de cancelar.",
+        );
+      }
+
       const result = await prisma.$transaction(async (tx) => {
-        // Paso 1: Cancelar el canje en la BD
-        const cancelled = await tx.essenceRedemption.update({
-          where: { id: redemptionId },
+        const updated = await tx.essenceRedemption.updateMany({
+          where: { id: redemptionId, status: "PENDING_DELIVERY" },
           data: {
             status: "CANCELLED",
             adminNotes: reason,
@@ -140,34 +162,34 @@ export class EssenceRedemptionController {
             cancelledAt: new Date(),
           },
         });
-
-        // Paso 2: Devolver los gramos al usuario
-        const gramAccount = await tx.gramAccount.findUnique({
-          where: { userId: cancelled.userId },
-        });
-        if (gramAccount) {
-          await tx.gramAccount.update({
-            where: { id: gramAccount.id },
-            data: { currentGrams: { increment: cancelled.gramsUsed } },
-          });
-          await tx.gramTransaction.create({
-            data: {
-              accountId: gramAccount.id,
-              sourceType: "ADMIN_ADJUSTMENT",
-              gramsDelta: cancelled.gramsUsed,
-              description: `Devolucion por canje cancelado: ${reason}`,
-              referenceId: redemptionId,
-            },
-          });
+        if (updated.count === 0) {
+          throw AppError.conflict("El canje ya fue procesado por otro admin.");
         }
 
-        return cancelled;
+        await tx.gramAccount.update({
+          where: { id: gramAccount.id },
+          data: {
+            currentGrams: { increment: existing.gramsUsed },
+            totalRedeemed: { decrement: existing.gramsUsed },
+          },
+        });
+        await tx.gramTransaction.create({
+          data: {
+            accountId: gramAccount.id,
+            sourceType: "ADMIN_ADJUSTMENT",
+            gramsDelta: existing.gramsUsed,
+            description: `Devolucion por canje cancelado: ${reason}`,
+            referenceId: redemptionId,
+          },
+        });
+
+        return tx.essenceRedemption.findUnique({ where: { id: redemptionId } });
       });
 
       res.json({
         success: true,
         data: result,
-        message: `Canje cancelado. ${result.gramsUsed}g devueltos al usuario.`,
+        message: `Canje cancelado. ${existing.gramsUsed}g devueltos al usuario.`,
       });
     } catch (error) {
       next(error);
