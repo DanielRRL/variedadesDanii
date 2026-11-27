@@ -9,8 +9,8 @@
  *                   ?genero=mujer|hombre|unisex
  */
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X, ArrowLeft, ShoppingBag, Star, Crown, Trophy, LayoutGrid, Flower, Droplets, Container, Sparkles, Palette, Wind, Gem, Users, User, Venus } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -28,6 +28,7 @@ import { CategoryGrid } from '../components/home/sections/CategoryGrid';
 import { HorizontalCarousel, ProductRail, SkeletonRail } from '../components/product-rail';
 import { EssenceRailCard } from '../components/product-rail/EssenceRailCard';
 import { useDailyShuffled } from '../hooks/useSeededShuffle';
+import { Seo } from '../components/seo/Seo';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import type { Product, Essence } from '../types';
 
@@ -104,6 +105,7 @@ function sortProducts(list: Product[], orderBy: 'name' | 'price_asc' | 'price_de
 
 export default function CatalogPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
@@ -142,14 +144,14 @@ export default function CatalogPage() {
     return null;
   })();
 
-  const clearFilters = useCallback(() => {
+  const clearFilters = () => {
     setSearchTerm('');
     setDebouncedSearch('');
     setSelectedType('ALL');
     setSelectedGender('ALL');
     setSearchParams({}, { replace: true });
     setVisibleCount(PAGE_SIZE);
-  }, [setSearchParams]);
+  };
 
   const [placeholderText, setPlaceholderText] = useState('Buscar fragancias...');
   const [isFocused, setIsFocused] = useState(false);
@@ -163,7 +165,7 @@ export default function CatalogPage() {
   }, [searchTerm]);
 
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const handleSearchChange = useCallback((value: string) => {
+  const handleSearchChange = (value: string) => {
     setSearchTerm(value);
     clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => {
@@ -171,7 +173,7 @@ export default function CatalogPage() {
       setVisibleCount(PAGE_SIZE);
       if (value && urlTipo) setSearchParams({}, { replace: true });
     }, 500);
-  }, [urlTipo, setSearchParams]);
+  };
   useEffect(() => () => clearTimeout(searchTimerRef.current), []);
 
   // ── Data ──────────────────────────────────────────────────────────────────
@@ -273,6 +275,18 @@ export default function CatalogPage() {
 
   return (
     <div className="catalog-page" style={{ background: '#FAFAFA', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}>
+      <Seo
+        title={
+          activeFilterLabel
+            ? `${activeFilterLabel} | Catálogo Variedades DANII`
+            : 'Catálogo de perfumes, lociones y esencias | Variedades DANII'
+        }
+        description="Explora esencias inspiradas en las mejores marcas, lociones, cremas, maquillaje y accesorios. Precios al granel en Armenia, Quindío."
+        path={location.pathname + location.search}
+      />
+      <h1 className="sr-only">
+        Catálogo de perfumes, lociones, esencias y productos de belleza
+      </h1>
       {/* ── Background blobs ──────────────────────────────────────────────── */}
       <div className="catalog-bg-decor" aria-hidden="true">
         <div className="catalog-blob catalog-blob--1" />

@@ -31,6 +31,7 @@ import type { GramTransaction, EssenceRedemption, Essence } from '../types';
 import { getImageSrc } from '../utils/imageUtils';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { Seo } from '../components/seo/Seo';
 import '../css/MyGramsPage.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -345,6 +346,8 @@ export default function MyGramsPage() {
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="grams-page">
+      <Seo title="Mis gramos | Variedades DANII" description="Consulta tu billetera de gramos, historial y canjes." noindex />
+      <h1 className="sr-only">Mis gramos</h1>
       <AppBar title="Mis Gramos" showBack variant='catalog' />
 
       {/* ── SECTION 1 — Gram balance hero ──────────────────────────────── */}

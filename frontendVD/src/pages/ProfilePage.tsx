@@ -38,6 +38,7 @@ import { queryKeys } from "../services/queryKeys";
 import type { GameToken } from "../types";
 import { AppBar } from "../components/layout/AppBar";
 import { BottomTabBar } from "../components/layout/BottomTabBar";
+import { Seo } from "../components/seo/Seo";
 import "../css/ProfilePage.css";
 
 // ─── Sub-components ────────────────────────────────────────────────────────
@@ -287,6 +288,8 @@ export default function ProfilePage() {
 
   return (
     <div className="profile-page">
+      <Seo title="Mi perfil | Variedades DANII" description="Gestiona tu perfil, pedidos, favoritos y recompensas." noindex />
+      <h1 className="sr-only">Mi perfil</h1>
       <div className="profile-bg-decor" aria-hidden="true">
         <div className="profile-bg-circle profile-bg-circle--1" />
         <div className="profile-bg-circle profile-bg-circle--2" />

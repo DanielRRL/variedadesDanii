@@ -47,6 +47,17 @@ export default function GoogleSignInButton() {
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return;
 
+    // La librería GSI se carga solo en las pantallas de autenticación,
+    // no en toda la tienda.
+    if (!document.getElementById('google-gsi-client')) {
+      const script = document.createElement('script');
+      script.id = 'google-gsi-client';
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
     function initGsi() {
       if (!window.google?.accounts?.id) return;
 

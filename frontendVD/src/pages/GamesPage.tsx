@@ -28,6 +28,7 @@ import { useToastStore } from '../stores/toastStore';
 import type { GameToken, WeeklyChallenge } from '../types';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { Seo } from '../components/seo/Seo';
 import '../css/GamesPage.css';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1142,6 +1143,8 @@ export default function GamesPage() {
 
   return (
     <div className="games-page">
+      <Seo title="Sala de juegos | Variedades DANII" description="Juega con tus fichas y gana gramos para esencias." noindex />
+      <h1 className="sr-only">Sala de juegos</h1>
       <FloatingParticles count={25} />
       <AppBar title="SALA DE JUEGOS" showBack variant="catalog" />
 

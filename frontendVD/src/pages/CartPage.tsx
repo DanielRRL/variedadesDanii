@@ -33,6 +33,7 @@ import { formatCOP } from '../utils/format';
 import { getImageSrc } from '../utils/imageUtils';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { Seo } from '../components/seo/Seo';
 import '../css/CartPage.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -242,6 +243,8 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="cart-page">
+        <Seo title="Mi carrito | Variedades DANII" description="Revisa tus productos y finaliza tu pedido." noindex />
+        <h1 className="sr-only">Mi carrito</h1>
         <AppBar title="Mi carrito" showBack />
         <div className="cart-empty">
           <ShoppingBag size={56} className="cart-empty__icon" strokeWidth={1.2} />
@@ -264,6 +267,8 @@ export default function CartPage() {
 
   return (
     <div className="cart-page">
+      <Seo title="Mi carrito | Variedades DANII" description="Revisa tus productos y finaliza tu pedido." noindex />
+      <h1 className="sr-only">Mi carrito</h1>
       <AppBar
         title={`Mi carrito (${items.length} producto${items.length !== 1 ? 's' : ''})`}
         showBack

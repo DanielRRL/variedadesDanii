@@ -11,6 +11,7 @@
 
 import type { ReactNode } from 'react';
 import "../../css/AuthLayout.css"
+import { Seo } from "../seo/Seo";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -33,6 +34,8 @@ interface AuthLayoutProps {
   bottomCard?: ReactNode;
   /** The form content */
   children: ReactNode;
+  /** Título de la pestaña del navegador */
+  seoTitle?: string;
 }
 
 // ── SVG Goo filter (creates metaball merging effect) ─────────────────────────
@@ -65,6 +68,7 @@ export default function AuthLayout({
   variant = 'pink',
   bottomCard,
   children,
+  seoTitle = "Acceso | Variedades DANII",
 }: AuthLayoutProps) {
   const isPink = variant === 'pink';
 
@@ -82,6 +86,11 @@ export default function AuthLayout({
 
   return (
     <div className="auth-layout">
+      <Seo
+        title={seoTitle}
+        description="Accede o crea tu cuenta en Variedades DANII."
+        noindex
+      />
 
       {/* SVG filter definition (rendered once, hidden) */}
       <LavaGooFilter />
@@ -134,7 +143,7 @@ export default function AuthLayout({
           {/* Logo */}
           <div className="auth-logo">
             <div className="auth-logo-box">
-              <img src="/VDlogo.png" alt="VD Logo" className="auth-logo-img" />
+              <img src="/logo.svg" alt="VD Logo" className="auth-logo-img" />
             </div>
             <div>
               <p className="auth-logo-title">Variedades DANII</p>

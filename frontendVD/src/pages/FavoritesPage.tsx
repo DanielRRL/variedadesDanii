@@ -5,6 +5,7 @@ import { getFavoriteItems } from '../services/api';
 import AdminEmptyState from '../components/admin/AdminEmptyState';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { Seo } from '../components/seo/Seo';
 import { EssenceCard } from '../components/catalog/EssenceCard';
 import ProductCard from '../components/catalog/ProductCard';
 import type { Product, Essence } from '../types';
@@ -25,6 +26,8 @@ export default function FavoritesPage() {
 
   return (
     <div className="fav-page">
+      <Seo title="Mis favoritos | Variedades DANII" description="Tus productos y esencias favoritas en Variedades DANII." noindex />
+      <h1 className="sr-only">Mis favoritos</h1>
       <AppBar title="Mis Favoritos" showBack variant="catalog" />
 
       <main className="fav-main">

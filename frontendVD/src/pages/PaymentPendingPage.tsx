@@ -21,6 +21,7 @@ import {
 import { useState } from 'react';
 import { formatCOP } from '../utils/format';
 import { AppBar } from '../components/layout/AppBar';
+import { Seo } from '../components/seo/Seo';
 import styles from './PaymentPendingPage.module.css';
 
 const WA_NUMBER = '573232943624';
@@ -79,6 +80,7 @@ export default function PaymentPendingPage() {
   if (!state.orderId) {
     return (
       <div className={styles.page}>
+        <Seo title="Pedido | Variedades DANII" description="Resumen de tu pedido." noindex />
         <AppBar title="Pedido" />
         <div className={styles.emptyContainer}>
           <Package size={48} className={styles.emptyIcon} strokeWidth={1.2} />
@@ -96,6 +98,7 @@ export default function PaymentPendingPage() {
 
   return (
     <div className={styles.page}>
+      <Seo title="Pedido creado | Variedades DANII" description="Instrucciones para completar tu pago." noindex />
       <AppBar title="Pedido Creado" />
 
       <main className={styles.main}>

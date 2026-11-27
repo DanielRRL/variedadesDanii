@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { AppBar } from '../../components/layout/AppBar';
 import { BottomTabBar } from '../../components/layout/BottomTabBar';
+import { Seo } from '../../components/seo/Seo';
 import { getOrderById, getOrderHistory } from '../../services/api';
 import { STATUS_LABELS } from '../admin/adminShared';
 import type { Order, OrderStatusHistory } from '../../types';
@@ -170,6 +171,8 @@ export default function OrderDetailPage() {
 
   return (
     <div className={styles.page}>
+      <Seo title="Detalle del pedido | Variedades DANII" description="Detalle y seguimiento de tu pedido." noindex />
+      <h1 className="sr-only">Detalle del pedido</h1>
       <AppBar title="Detalle del pedido" showBack />
 
       <main className={styles.main}>

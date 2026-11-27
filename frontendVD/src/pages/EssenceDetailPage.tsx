@@ -35,6 +35,9 @@ import {
   buildOzOptions,
 } from '../utils/priceCalculator';
 import { getImageSrc } from '../utils/imageUtils';
+import { Seo } from '../components/seo/Seo';
+import { essenceJsonLd } from '../utils/structuredData';
+import { BUSINESS } from '../config/business';
 import type { Essence, Product } from '../types';
 import styles from './EssenceDetailPage.module.css';
 
@@ -204,6 +207,23 @@ export default function EssenceDetailPage() {
 
   return (
     <div className={styles.page}>
+      <Seo
+        title={`${essence.name} — esencia al granel | Variedades DANII`}
+        description={
+          essence.description ||
+          `Compra ${essence.name} por onzas en Variedades DANII, Armenia. Precio desde ${formatCOP(getEssencePrice(1))}.`
+        }
+        path={`/esencia/${essence.id}`}
+        image={getImageSrc(essence.photoUrl)}
+        jsonLd={essenceJsonLd({
+          name: essence.name,
+          description: essence.description,
+          photoUrl: getImageSrc(essence.photoUrl),
+          price: getEssencePrice(1),
+          available: (essence.currentStockMl ?? 0) > 0,
+          url: `${BUSINESS.siteUrl}/esencia/${essence.id}`,
+        })}
+      />
 
       {/* ═══ Section 1 — Image header ═══ */}
       <div className={styles.hero}>

@@ -1,0 +1,18 @@
+{
+  "name": "Variedades DANII",
+  "short_name": "DANII",
+  "description": "Perfumería en Armenia, Quindío. Esencias, lociones y cremas al mejor precio.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAFAFA",
+  "theme_color": "#D81B60",
+  "lang": "es-CO",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -27,6 +27,9 @@ import { useToastStore } from '../stores/toastStore';
 import { formatCOP } from '../utils/format';
 import { getImageSrc } from '../utils/imageUtils';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
+import { Seo } from '../components/seo/Seo';
+import { productJsonLd } from '../utils/structuredData';
+import { BUSINESS } from '../config/business';
 import type { Product } from '../types';
 import '../css/ProductDetailPage.css';
 
@@ -214,6 +217,23 @@ export default function ProductDetailPage() {
       {/* ── Product loaded ──────────────────────────────────────────────── */}
       {!isLoading && !isError && product && (
         <>
+          <Seo
+            title={`${product.name} | Variedades DANII`}
+            description={
+              product.description ||
+              `Compra ${product.name} en Variedades DANII, Armenia. ${product.stockUnits > 0 ? 'Disponible' : 'Agotado'} por ${formatCOP(product.price)}.`
+            }
+            path={`/productos/${product.id}`}
+            image={getImageSrc(product.photoUrl)}
+            jsonLd={productJsonLd({
+              name: product.name,
+              description: product.description,
+              photoUrl: getImageSrc(product.photoUrl),
+              price: product.price,
+              stockUnits: product.stockUnits,
+              url: `${BUSINESS.siteUrl}/productos/${product.id}`,
+            })}
+          />
           {/* ── SECTION 2 — Product hero ────────────────────────────────── */}
           <div className="pd-hero">
             {product.photoUrl ? (

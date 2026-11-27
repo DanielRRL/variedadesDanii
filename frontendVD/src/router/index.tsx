@@ -27,7 +27,7 @@
  *    /admin/clientes      → AdminClientsPage
  */
 
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 
@@ -54,6 +54,7 @@ const ProfilePage          = lazy(() => import('../pages/ProfilePage'));
 const FavoritesPage        = lazy(() => import('../pages/FavoritesPage'));
 const GamesPage            = lazy(() => import('../pages/GamesPage'));
 const MyGramsPage          = lazy(() => import('../pages/MyGramsPage'));
+const NotFoundPage         = lazy(() => import('../pages/NotFoundPage'));
 
 const AdminDashboardPage   = lazy(() => import('../pages/admin/AdminDashboardPage'));
 const AdminInventoryPage   = lazy(() => import('../pages/admin/AdminInventoryPage'));
@@ -83,7 +84,10 @@ function ProtectedRoute() {
   return (
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
-        <Outlet />
+        <>
+          <ScrollRestoration />
+          <Outlet />
+        </>
       </Suspense>
     </ErrorBoundary>
   );
@@ -119,7 +123,10 @@ export const router = createBrowserRouter([
     element: (
       <ErrorBoundary>
         <Suspense fallback={<PageLoader />}>
-          <Outlet />
+          <>
+            <ScrollRestoration />
+            <Outlet />
+          </>
         </Suspense>
       </ErrorBoundary>
     ),
@@ -182,6 +189,6 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // ── Catch-all: redirect unknown paths to home ──────────────────────────────
-  { path: '*', element: <Navigate to="/" replace /> },
+  // ── Catch-all: 404 sin redirigir (evita soft-404) ──────────────────────────
+  { path: '*', element: <NotFoundPage /> },
 ]);

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Gamepad2 } from 'lucide-react';
 import { formatCOP } from '../utils/format';
 import { AppBar } from '../components/layout/AppBar';
+import { Seo } from '../components/seo/Seo';
 
 interface SuccessState {
   orderId:       string;
@@ -35,6 +36,7 @@ export default function OrderSuccessPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background px-6 py-12 text-center font-body">
+      <Seo title="Pedido exitoso | Variedades DANII" description="Tu pedido fue registrado." noindex />
       <div className="mb-8">
         <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
           <svg className="w-10 h-10 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

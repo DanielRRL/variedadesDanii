@@ -35,6 +35,7 @@ import { clsx } from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
 import { adminGetPendingRedemptions } from "../../services/api";
+import { Seo } from "../../components/seo/Seo";
 import "../../css/AdminLayout.css";
 
 // ─── Navigation sections with grouped items ──────────────────────────────
@@ -155,6 +156,11 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-layout">
+      <Seo
+        title="Panel administrativo | Variedades DANII"
+        description="Panel de administración de Variedades DANII."
+        noindex
+      />
       {/* ── Skip to content link (accessibility) ─────────────────────── */}
       <a href="#admin-main-content" className="admin-layout__skip-link">
         Saltar al contenido principal
@@ -184,7 +190,7 @@ export default function AdminLayout() {
             style={collapsed ? { cursor: 'pointer' } : undefined}
           >
             <div className="admin-sidebar__brand-logo-icon">
-              <img src="/VDlogo.png" alt="VD Logo" className="admin-sidebar__brand-logo-img" />
+              <img src="/logo.svg" alt="VD Logo" className="admin-sidebar__brand-logo-img" />
             </div>
             {!collapsed && (
               <div className="admin-sidebar__brand-logo-text">

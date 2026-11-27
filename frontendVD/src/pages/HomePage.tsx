@@ -21,6 +21,8 @@ import { useCartStore } from '../stores/cartStore';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
 import { gramProgress } from '../utils/priceCalculator';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { Seo } from '../components/seo/Seo';
+import { localBusinessJsonLd } from '../utils/structuredData';
 import {
   HeroSection,
   BentoSection,
@@ -90,6 +92,12 @@ export default function HomePage() {
 
   return (
     <div className="home-page">
+      <Seo
+        title="Variedades DANII | Perfumería en Armenia, Quindío"
+        description="Esencias, lociones, cremas y accesorios de perfumería en Armenia, Quindío. Compra online o recoge en el local. Paga por Nequi o Bre-B."
+        path="/"
+        jsonLd={localBusinessJsonLd()}
+      />
       <HeroSection
         cartCount={cartCount}
         user={user}

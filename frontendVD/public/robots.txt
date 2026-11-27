@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /carrito
+Disallow: /pago-pendiente
+Disallow: /pedido/
+Disallow: /perfil
+Disallow: /login
+Disallow: /register
+Disallow: /verify-email
+Disallow: /verify-email-sent
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://variedadesdanii.com/sitemap.xml

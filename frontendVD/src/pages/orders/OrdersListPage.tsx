@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ShoppingBag, ChevronRight } from 'lucide-react';
 import { AppBar } from '../../components/layout/AppBar';
 import { BottomTabBar } from '../../components/layout/BottomTabBar';
+import { Seo } from '../../components/seo/Seo';
 import { getMyOrders } from '../../services/api';
 import { STATUS_LABELS } from '../admin/adminShared';
 import { formatCOP } from '../../utils/format';
@@ -99,6 +100,8 @@ export default function OrdersListPage() {
 
   return (
     <div className="orders-page">
+      <Seo title="Mis pedidos | Variedades DANII" description="Consulta el estado y el historial de tus pedidos." noindex />
+      <h1 className="sr-only">Mis pedidos</h1>
       <AppBar title="MIS PEDIDOS" showBack variant="catalog" />
 
       <main className="orders-main">
