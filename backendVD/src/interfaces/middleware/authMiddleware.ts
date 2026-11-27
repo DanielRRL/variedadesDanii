@@ -24,6 +24,7 @@ import prisma from "../../config/database";
 export interface JwtPayload {
   userId: string;
   role: string;
+  ver?: number;
 }
 
 /**
@@ -52,7 +53,13 @@ export const authMiddleware = async (
     // verificado y rol vigente. No se confia en el rol del token.
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, active: true, emailVerified: true, role: true },
+      select: {
+        id: true,
+        active: true,
+        emailVerified: true,
+        role: true,
+        tokenVersion: true,
+      },
     });
     if (!user) {
       throw AppError.unauthorized(
@@ -65,6 +72,11 @@ export const authMiddleware = async (
     if (!user.emailVerified) {
       throw AppError.forbidden(
         "Please verify your email before accessing this resource."
+      );
+    }
+    if ((decoded.ver ?? 0) !== user.tokenVersion) {
+      throw AppError.unauthorized(
+        "Sesión expirada. Vuelve a iniciar sesión."
       );
     }
 

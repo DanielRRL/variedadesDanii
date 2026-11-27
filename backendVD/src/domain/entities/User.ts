@@ -15,6 +15,8 @@ export interface UserProps {
   active: boolean;       // Si la cuenta esta activa o deshabilitada.
   emailVerified?: boolean; // Si el usuario ya verifico su correo (RF-004).
   googleId?: string | null; // ID de cuenta Google para usuarios registrados via Google Sign-In.
+  tokenVersion?: number; // Version de sesiones para revocacion de JWT.
+  passwordChangedAt?: Date | null;
   createdAt?: Date;      // Fecha de creacion, asignada por la BD.
   updatedAt?: Date;      // Fecha de ultima actualizacion, asignada por la BD.
 }
@@ -48,6 +50,8 @@ export class User {
   public active: boolean;
   public emailVerified: boolean;
   public googleId?: string | null;
+  public tokenVersion: number;
+  public passwordChangedAt?: Date | null;
   public readonly createdAt?: Date;
   public readonly updatedAt?: Date;
 
@@ -62,6 +66,8 @@ export class User {
     this.active = props.active;
     this.emailVerified = props.emailVerified ?? false;
     this.googleId = props.googleId ?? null;
+    this.tokenVersion = props.tokenVersion ?? 0;
+    this.passwordChangedAt = props.passwordChangedAt ?? null;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
   }

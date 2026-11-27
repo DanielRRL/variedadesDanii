@@ -34,6 +34,12 @@ import { SALE_STATUSES } from "../../config/orderStatuses";
 /** Maximo de dias permitidos en un reporte de ventas (evita queries enormes). */
 const MAX_DATE_RANGE_DAYS = 365;
 
+/** Evita inyeccion de formulas al abrir el CSV en Excel/Sheets. */
+function csvSafe(value: unknown): string {
+  const text = String(value ?? "");
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
+}
+
 export class ReportService {
   /**
    * Solo necesita acceso directo a Prisma para hacer queries con relaciones.
@@ -93,9 +99,9 @@ export class ReportService {
       return {
         order_number:   order.orderNumber ?? order.id.slice(0, 8),
         date:           order.createdAt.toISOString().split("T")[0],
-        client_name:    order.user?.name  ?? "N/A",
-        client_phone:   order.user?.phone ?? "N/A",
-        items_summary:  itemsSummary,
+        client_name:    csvSafe(order.walkInClient ?? order.user?.name ?? "N/A"),
+        client_phone:   csvSafe(order.user?.phone ?? "N/A"),
+        items_summary:  csvSafe(itemsSummary),
         subtotal:       order.subtotal.toFixed(2),
         discount:       order.discount.toFixed(2),
         total:          order.total.toFixed(2),
@@ -295,7 +301,7 @@ export class ReportService {
       }
 
       return {
-        essence_name:      essence.name,
+        essence_name:      csvSafe(essence.name),
         current_stock_ml:  stockMl.toString(),
         current_stock_oz:  stockOz,
         min_stock_ml:      minStock.toString(),
@@ -361,9 +367,9 @@ export class ReportService {
         : "Sin ordenes";
 
       return {
-        name:             client.name,
-        phone:            client.phone,
-        email:            client.email,
+        name:             csvSafe(client.name),
+        phone:            csvSafe(client.phone),
+        email:            csvSafe(client.email),
         loyalty_level:    client.loyaltyAccount?.level   ?? "BASIC",
         points:           (client.loyaltyAccount?.points ?? 0).toString(),
         total_orders:     client.orders.length.toString(),

@@ -29,12 +29,22 @@ export const optionalAuth = async (
       const token = header.slice(7);
       const payload = jwt.verify(token, env.jwt.secret, {
         algorithms: ["HS256"],
-      }) as { userId: string; role: string };
+      }) as { userId: string; role: string; ver?: number };
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
-        select: { id: true, active: true, emailVerified: true, role: true },
+        select: {
+          id: true,
+          active: true,
+          emailVerified: true,
+          role: true,
+          tokenVersion: true,
+        },
       });
-      if (user?.active && user.emailVerified) {
+      if (
+        user?.active &&
+        user.emailVerified &&
+        (payload.ver ?? 0) === user.tokenVersion
+      ) {
         req.userId = user.id;
         req.userRole = user.role;
       }

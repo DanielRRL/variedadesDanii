@@ -5,6 +5,7 @@
  */
 
 // prisma - Instancia singleton de PrismaClient con el adapter pg.
+import crypto from "crypto";
 import prisma from "../../config/database";
 
 // IPasswordResetRepository - Contrato que esta clase implementa.
@@ -28,6 +29,10 @@ function mapRecord(r: any): PasswordReset {
   });
 }
 
+function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
 export class PrismaPasswordResetRepository implements IPasswordResetRepository {
   /**
    * Persiste un nuevo token de restablecimiento de contrasena.
@@ -43,7 +48,7 @@ export class PrismaPasswordResetRepository implements IPasswordResetRepository {
       const r = await prisma.passwordReset.create({
         data: {
           userId:    data.userId,
-          token:     data.token,
+          token:     hashToken(data.token),
           expiresAt: data.expiresAt,
         },
       });
@@ -62,7 +67,7 @@ export class PrismaPasswordResetRepository implements IPasswordResetRepository {
    * Retorna null si el token no existe en la BD.
    */
   async findByToken(token: string): Promise<PasswordReset | null> {
-    const r = await prisma.passwordReset.findUnique({ where: { token } });
+    const r = await prisma.passwordReset.findUnique({ where: { token: hashToken(token) } });
     return r ? mapRecord(r) : null;
   }
 

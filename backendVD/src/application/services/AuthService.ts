@@ -163,7 +163,7 @@ export class AuthService {
     }
 
     // Firmar JWT con id y rol del usuario
-    const token = this.generateToken(user.id!, user.role);
+    const token = this.generateToken(user.id!, user.role, user.tokenVersion ?? 0);
 
     return {
       user: {
@@ -214,7 +214,7 @@ export class AuthService {
       );
     }
 
-    const token = this.generateToken(user.id!, user.role);
+    const token = this.generateToken(user.id!, user.role, user.tokenVersion ?? 0);
 
     return {
       user: {
@@ -395,7 +395,7 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(newPassword, 12);
 
     // Actualizar la contrasena del usuario
-    await this.userRepo.update(resetRecord.userId, { password: hashedPassword });
+    await this.userRepo.updatePasswordAndRevoke(resetRecord.userId, hashedPassword);
 
     // Marcar el token actual como consumido
     await this.passwordResetRepo.markAsUsed(resetRecord.id!);
@@ -495,7 +495,7 @@ export class AuthService {
       user.emailVerified = true;
     }
 
-    const token = this.generateToken(user.id!, user.role);
+    const token = this.generateToken(user.id!, user.role, user.tokenVersion ?? 0);
 
     return {
       user: {
@@ -516,8 +516,8 @@ export class AuthService {
    * @param userId - UUID del usuario autenticado.
    * @param role   - Rol del usuario (ADMIN, CLIENT, SELLER, DELIVERY).
    */
-  private generateToken(userId: string, role: string): string {
-    return jwt.sign({ userId, role }, env.jwt.secret, {
+  private generateToken(userId: string, role: string, tokenVersion: number): string {
+    return jwt.sign({ userId, role, ver: tokenVersion }, env.jwt.secret, {
       expiresIn: env.jwt.expiresIn,
     } as jwt.SignOptions);
   }

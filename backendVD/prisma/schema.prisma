@@ -219,6 +219,10 @@ model User {
   emailVerified Boolean  @default(false) @map("email_verified")
   /// Google account ID — para usuarios registrados via Google Sign-In
   googleId      String?  @unique @map("google_id")
+  /// Version del token JWT; se incrementa para revocar sesiones.
+  tokenVersion  Int      @default(0) @map("token_version")
+  /// Ultimo cambio de contrasena (auditoria)
+  passwordChangedAt DateTime? @map("password_changed_at")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 

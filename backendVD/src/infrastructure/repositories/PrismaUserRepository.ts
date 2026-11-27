@@ -33,6 +33,8 @@ export class PrismaUserRepository implements IUserRepository {
           active: u.active,
           emailVerified: u.emailVerified,
           googleId: u.googleId ?? null,
+          tokenVersion: u.tokenVersion,
+          passwordChangedAt: u.passwordChangedAt ?? null,
           createdAt: u.createdAt,
           updatedAt: u.updatedAt,
         })
@@ -53,6 +55,8 @@ export class PrismaUserRepository implements IUserRepository {
       active: u.active,
       emailVerified: u.emailVerified,
       googleId: u.googleId ?? null,
+      tokenVersion: u.tokenVersion,
+      passwordChangedAt: u.passwordChangedAt ?? null,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     });
@@ -72,6 +76,8 @@ export class PrismaUserRepository implements IUserRepository {
       active: u.active,
       emailVerified: u.emailVerified,
       googleId: u.googleId ?? null,
+      tokenVersion: u.tokenVersion,
+      passwordChangedAt: u.passwordChangedAt ?? null,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     });
@@ -91,6 +97,8 @@ export class PrismaUserRepository implements IUserRepository {
       active: u.active,
       emailVerified: u.emailVerified,
       googleId: u.googleId ?? null,
+      tokenVersion: u.tokenVersion,
+      passwordChangedAt: u.passwordChangedAt ?? null,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     });
@@ -119,6 +127,8 @@ export class PrismaUserRepository implements IUserRepository {
       active: u.active,
       emailVerified: u.emailVerified,
       googleId: u.googleId ?? null,
+      tokenVersion: u.tokenVersion,
+      passwordChangedAt: u.passwordChangedAt ?? null,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     });
@@ -137,6 +147,8 @@ export class PrismaUserRepository implements IUserRepository {
         ...(data.active !== undefined && { active: data.active }),
         ...(data.emailVerified !== undefined && { emailVerified: data.emailVerified }),
         ...(data.googleId !== undefined && { googleId: data.googleId }),
+        ...(data.tokenVersion !== undefined && { tokenVersion: data.tokenVersion }),
+        ...(data.passwordChangedAt !== undefined && { passwordChangedAt: data.passwordChangedAt }),
       },
     });
     return new User({
@@ -149,6 +161,8 @@ export class PrismaUserRepository implements IUserRepository {
       active: u.active,
       emailVerified: u.emailVerified,
       googleId: u.googleId ?? null,
+      tokenVersion: u.tokenVersion,
+      passwordChangedAt: u.passwordChangedAt ?? null,
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     });
@@ -163,6 +177,26 @@ export class PrismaUserRepository implements IUserRepository {
   }
 
   /** Cuenta pedidos con status DELIVERED de un usuario. Usado para descuento de cliente frecuente. */
+  /** Incrementa tokenVersion para invalidar todos los JWT del usuario. */
+  async revokeSessions(id: string): Promise<void> {
+    await prisma.user.update({
+      where: { id },
+      data: { tokenVersion: { increment: 1 } },
+    });
+  }
+
+  /** Actualiza contrasena y revoca sesiones en una sola operacion. */
+  async updatePasswordAndRevoke(id: string, password: string): Promise<void> {
+    await prisma.user.update({
+      where: { id },
+      data: {
+        password,
+        passwordChangedAt: new Date(),
+        tokenVersion: { increment: 1 },
+      },
+    });
+  }
+
   async countOrdersByUser(userId: string): Promise<number> {
     return prisma.order.count({
       where: { userId, status: "DELIVERED" },

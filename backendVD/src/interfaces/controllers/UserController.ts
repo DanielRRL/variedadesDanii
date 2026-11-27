@@ -196,12 +196,19 @@ export class UserController {
         throw AppError.badRequest("Invalid phone number format");
       }
 
+      const shouldRevoke =
+        requesterRole === "ADMIN" &&
+        (data.role !== undefined || data.active !== undefined);
+
       const user =
         Object.keys(data).length > 0
           ? await this.userRepo.update(targetId, data)
           : await this.userRepo.findById(targetId);
       if (!user) {
         throw AppError.notFound("User not found");
+      }
+      if (shouldRevoke) {
+        await this.userRepo.revokeSessions(targetId);
       }
 
       res.json({

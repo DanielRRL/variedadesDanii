@@ -216,8 +216,8 @@ export function createApp(): express.Application {
   );
 
   // Parseo del body: JSON y formularios URL-encoded
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: "1mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
   // Servir archivos estaticos (imagenes subidas via /api/admin/upload)
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));

@@ -48,6 +48,12 @@ export interface IUserRepository {
   /** Elimina un usuario por su UUID. */
   delete(id: string): Promise<void>;
 
+  /** Invalida todas las sesiones JWT del usuario. */
+  revokeSessions(id: string): Promise<void>;
+
+  /** Actualiza contrasena y revoca sesiones. */
+  updatePasswordAndRevoke(id: string, password: string): Promise<void>;
+
   /** Cuenta pedidos DELIVERED de un usuario. Usado para descuento de cliente frecuente. */
   countOrdersByUser(userId: string): Promise<number>;
 }

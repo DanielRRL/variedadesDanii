@@ -54,6 +54,8 @@ function makeUserRepoMock(): IUserRepository {
     create:             vi.fn(),
     update:             vi.fn(),
     delete:             vi.fn(),
+    revokeSessions:     vi.fn(),
+    updatePasswordAndRevoke: vi.fn(),
     countOrdersByUser:  vi.fn().mockResolvedValue(0),
   };
 }

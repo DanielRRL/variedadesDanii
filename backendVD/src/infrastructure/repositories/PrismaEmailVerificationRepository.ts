@@ -5,6 +5,7 @@
  */
 
 // prisma - Instancia singleton de PrismaClient con el adapter pg.
+import crypto from "crypto";
 import prisma from "../../config/database";
 
 // IEmailVerificationRepository - Contrato que esta clase implementa.
@@ -28,6 +29,10 @@ function mapRecord(r: any): EmailVerification {
   });
 }
 
+function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
 export class PrismaEmailVerificationRepository implements IEmailVerificationRepository {
   /**
    * Persiste un nuevo token de verificacion de correo.
@@ -43,7 +48,7 @@ export class PrismaEmailVerificationRepository implements IEmailVerificationRepo
       const r = await prisma.emailVerification.create({
         data: {
           userId:    data.userId,
-          token:     data.token,
+          token:     hashToken(data.token),
           expiresAt: data.expiresAt,
         },
       });
@@ -62,7 +67,7 @@ export class PrismaEmailVerificationRepository implements IEmailVerificationRepo
    * Retorna null si el token no existe en la BD.
    */
   async findByToken(token: string): Promise<EmailVerification | null> {
-    const r = await prisma.emailVerification.findUnique({ where: { token } });
+    const r = await prisma.emailVerification.findUnique({ where: { token: hashToken(token) } });
     return r ? mapRecord(r) : null;
   }
 

@@ -23,7 +23,7 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 
 # Instalar TODAS las dependencias (dev + prod) porque se necesita typescript
-RUN npm install
+RUN npm ci
 
 # Copiar el resto del codigo fuente (respeta .dockerignore)
 COPY . .
@@ -53,7 +53,7 @@ COPY package.json package-lock.json* ./
 
 # Instalar SOLO dependencias de produccion (sin devDependencies).
 # --omit=dev excluye typescript, ts-node, nodemon, @types/*, etc.
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 # Copiar el schema de Prisma (necesario para generar el cliente en produccion)
 COPY prisma ./prisma
