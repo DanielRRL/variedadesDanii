@@ -186,14 +186,6 @@ enum Gender {
   UNISEX
 }
 
-// Estado de la factura electronica ante la DIAN (Colombia).
-enum InvoiceStatus {
-  DRAFT    // Borrador generado localmente, aun no enviado a la DIAN
-  SENT     // Enviado a la DIAN, esperando respuesta de aceptacion
-  ACCEPTED // Aceptado y validado por la DIAN
-  REJECTED // Rechazado por la DIAN; requiere correccion y reenvio
-}
-
 // ---------------------------------------------------------------------------
 // USERS
 // ---------------------------------------------------------------------------
@@ -431,10 +423,15 @@ model Order {
   saleChannel   SaleChannel   @default(ECOMMERCE) @map("sale_channel")
   /// Nombre o alias del cliente presencial (si no esta registrado)
   walkInClient  String?       @map("walk_in_client")
-  /// Factura simple generada para el cliente (JSON)
+  /// Histórico de facturas simples generadas con el flujo anterior.
+  /// No se escribe en el flujo nuevo; se conserva para auditoría.
   simpleInvoice Json?         @map("simple_invoice")
-  /// Numero correlativo de factura simple: FAC-YYYY-NNNN
-  invoiceNumber String?       @map("invoice_number")
+  /// Numero correlativo de factura propia: FAC-YYYY-NNNN
+  invoiceNumber String?       @unique @map("invoice_number")
+  /// Fecha de emision de la factura propia
+  invoiceIssuedAt DateTime?   @map("invoice_issued_at")
+  /// Fecha del ultimo envio exitoso de la factura por correo
+  invoiceEmailedAt DateTime?  @map("invoice_emailed_at")
   createdAt     DateTime      @default(now()) @map("created_at")
   updatedAt     DateTime      @updatedAt @map("updated_at")
 
@@ -445,8 +442,6 @@ model Order {
   discounts     OrderDiscount[]
   /// Historial de todas las transiciones de estado de esta orden
   statusHistory OrderStatusHistory[]
-  /// Factura electronica asociada a esta orden (1:1, opcional)
-  invoice       ElectronicInvoice?
 
   @@index([userId])
   @@index([status])
@@ -722,39 +717,6 @@ model PasswordReset {
 }
 
 // ---------------------------------------------------------------------------
-// ELECTRONIC INVOICES - Facturacion electronica DIAN (Colombia)
-// ---------------------------------------------------------------------------
-
-// Factura electronica conforme a la normativa DIAN asociada a un pedido.
-model ElectronicInvoice {
-  /// Identificador unico (UUID) de la factura
-  id            String        @id @default(uuid())
-  /// FK al pedido facturado; relacion 1:1 (un pedido tiene una sola factura)
-  orderId       String        @unique @map("order_id")
-  /// Numero de factura secuencial en formato SEQF-0001, generado en capa de negocio
-  invoiceNumber String        @unique @map("invoice_number")
-  /// Codigo Unico de Factura Electronica asignado por la DIAN tras aceptacion
-  cufe          String?
-  /// Estado actual del ciclo de vida de la factura ante la DIAN
-  status        InvoiceStatus @default(DRAFT)
-  /// Contenido XML de la factura en formato UBL 2.1 requerido por la DIAN
-  xmlContent    String?       @map("xml_content")
-  /// URL publica del PDF generado para entregar al cliente
-  pdfUrl        String?       @map("pdf_url")
-  /// Respuesta JSON completa devuelta por la DIAN o el proveedor tecnologico habilitado
-  dianResponse  Json?         @map("dian_response")
-  /// Fecha y hora en que la factura fue emitida y enviada a la DIAN
-  issuedAt      DateTime?     @map("issued_at")
-  /// Fecha de creacion del registro en el sistema
-  createdAt     DateTime      @default(now()) @map("created_at")
-
-  /// Pedido al que pertenece esta factura electronica
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@map("electronic_invoices")
-}
-
-// ---------------------------------------------------------------------------
 // GAMIFICATION & GRAM SYSTEM - Sistema de gramos y juegos
 // ---------------------------------------------------------------------------
 
@@ -926,4 +888,12 @@ model UserFavorite {
 /// compatibilidad con Prisma 7 (que no deserializa nextval() en $queryRawUnsafe).
 model OrderCounter {
   id Int @id @default(autoincrement())
+}
+
+/// Contador anual de facturas propias. Cada año reinicia en 1.
+model InvoiceCounter {
+  year       Int @id
+  lastNumber Int @default(0) @map("last_number")
+
+  @@map("invoice_counters")
 }

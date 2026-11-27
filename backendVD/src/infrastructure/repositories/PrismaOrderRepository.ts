@@ -14,6 +14,7 @@ import {
   CreateOrderData,
   OrderFilter,
 } from "../../domain/repositories/IOrderRepository";
+import { AppError } from "../../utils/AppError";
 
 export class PrismaOrderRepository implements IOrderRepository {
   /**
@@ -182,5 +183,106 @@ export class PrismaOrderRepository implements IOrderRepository {
       where: { id },
       data: data as any,
     });
+  }
+
+  /**
+   * Reserva el siguiente numero FAC-YYYY-NNNN de forma atomica.
+   * El updateMany condicional evita que dos requests se queden con numeros
+   * distintos para la misma orden; el perdedor reutiliza el numero ganador.
+   */
+  async claimInvoiceNumber(
+    orderId: string,
+    year: number
+  ): Promise<{ invoiceNumber: string; issuedAt: Date }> {
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { invoiceNumber: true, invoiceIssuedAt: true },
+      });
+      if (!order) {
+        throw AppError.notFound("Order not found");
+      }
+      if (order.invoiceNumber && order.invoiceIssuedAt) {
+        return {
+          invoiceNumber: order.invoiceNumber,
+          issuedAt: order.invoiceIssuedAt,
+        };
+      }
+
+      const counter = await tx.invoiceCounter.upsert({
+        where: { year },
+        create: { year, lastNumber: 1 },
+        update: { lastNumber: { increment: 1 } },
+      });
+      const invoiceNumber = `FAC-${year}-${String(counter.lastNumber).padStart(4, "0")}`;
+      const issuedAt = new Date();
+
+      const claimed = await tx.order.updateMany({
+        where: { id: orderId, invoiceNumber: null },
+        data: { invoiceNumber, invoiceIssuedAt: issuedAt },
+      });
+      if (claimed.count === 1) {
+        return { invoiceNumber, issuedAt };
+      }
+
+      const current = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { invoiceNumber: true, invoiceIssuedAt: true },
+      });
+      if (!current?.invoiceNumber || !current.invoiceIssuedAt) {
+        throw AppError.internal("No se pudo asignar el numero de factura");
+      }
+      return {
+        invoiceNumber: current.invoiceNumber,
+        issuedAt: current.invoiceIssuedAt,
+      };
+    });
+  }
+
+  /** Registra la fecha del ultimo envio exitoso de la factura. */
+  async markInvoiceEmailed(orderId: string, emailedAt: Date): Promise<void> {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { invoiceEmailedAt: emailedAt },
+    });
+  }
+
+  /** Lista ordenes con factura emitida para el panel administrativo. */
+  async findInvoices(filters: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: any[]; total: number }> {
+    const page = Math.max(1, filters.page ?? 1);
+    const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
+    const where: any = { invoiceNumber: { not: null } };
+    if (filters.status) {
+      where.status = filters.status;
+    }
+
+    const [data, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        select: {
+          id: true,
+          orderNumber: true,
+          invoiceNumber: true,
+          invoiceIssuedAt: true,
+          invoiceEmailedAt: true,
+          status: true,
+          total: true,
+          saleChannel: true,
+          walkInClient: true,
+          createdAt: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+        orderBy: { invoiceIssuedAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.order.count({ where }),
+    ]);
+
+    return { data, total };
   }
 }

@@ -15,7 +15,6 @@ export { PrismaReferralRepository } from "./PrismaReferralRepository";
 export { PrismaEmailVerificationRepository } from "./PrismaEmailVerificationRepository";
 export { PrismaPasswordResetRepository } from "./PrismaPasswordResetRepository";
 export { PrismaOrderStatusHistoryRepository } from "./PrismaOrderStatusHistoryRepository";
-export { PrismaInvoiceRepository } from "./PrismaInvoiceRepository";
 export { PrismaGramRepository } from "./PrismaGramRepository";
 export { PrismaGameTokenRepository } from "./PrismaGameTokenRepository";
 export { PrismaEssenceRedemptionRepository } from "./PrismaEssenceRedemptionRepository";

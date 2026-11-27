@@ -15,8 +15,7 @@ import { IOrderRepository } from "../../domain/repositories/IOrderRepository";
 import { IProductRepository } from "../../domain/repositories/IProductRepository";
 import { InventoryService } from "./InventoryService";
 import { GameTokenService } from "./GameTokenService";
-import { SimpleInvoiceService, SimpleInvoiceData } from "./SimpleInvoiceService";
-import { IEmailService } from "./IEmailService";
+import { SaleInvoiceService, SaleInvoiceData } from "./SaleInvoiceService";
 import { AppError } from "../../utils/AppError";
 import logger from "../../utils/logger";
 import { getEssencePriceWithGrams, OZ_TO_ML, getEssenceMlForOz } from "../../config/pricing";
@@ -42,7 +41,7 @@ export interface POSSaleInput {
 
 export interface POSSaleResult {
   order: any;
-  invoice: SimpleInvoiceData;
+  invoice: SaleInvoiceData;
   tokenIssued: boolean;
 }
 
@@ -84,8 +83,7 @@ export class SalesService {
     private readonly productRepo: IProductRepository,
     private readonly inventoryService: InventoryService,
     private readonly gameTokenService: GameTokenService,
-    private readonly simpleInvoiceService: SimpleInvoiceService,
-    private readonly emailService: IEmailService,
+    private readonly saleInvoiceService: SaleInvoiceService,
   ) {}
 
   async createPOSSale(input: POSSaleInput): Promise<POSSaleResult> {
@@ -283,16 +281,11 @@ export class SalesService {
       }
     }
 
-    // -- Paso 5: Generar factura simple --
-    const invoice = await this.simpleInvoiceService.generateAndSend(order.id);
-
-    if (!input.userId && input.walkInClientEmail) {
-      try {
-        await this.emailService.sendSimpleInvoice(input.walkInClientEmail, invoice);
-      } catch (err) {
-        logger.warn("Error enviando factura a walk-in client", { email: input.walkInClientEmail, error: err });
-      }
-    }
+    // -- Paso 5: Generar y enviar la factura propia --
+    const issueResult = await this.saleInvoiceService.issueAndSend(order.id, {
+      emailTo: input.userId ? undefined : (input.walkInClientEmail ?? null),
+    });
+    const invoice = issueResult.invoice;
 
     logger.info("POS sale completed", {
       orderId: order.id,

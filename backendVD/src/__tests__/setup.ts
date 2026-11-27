@@ -26,5 +26,3 @@ process.env["SMTP_HOST"]     = "smtp.test.com";
 process.env["SMTP_PORT"]     = "587";
 process.env["SMTP_USER"]     = "test@test.com";
 process.env["SMTP_PASS"]     = "test-password";
-process.env["DIAN_NIT"]      = "900123456";
-process.env["DIAN_ENV"]      = "staging";

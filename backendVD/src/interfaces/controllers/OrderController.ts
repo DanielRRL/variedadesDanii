@@ -34,8 +34,8 @@ import { OrderStatus } from "../../domain/entities/Order";
 // logger - Para registrar fallos no bloqueantes en el flujo de fidelizacion.
 import logger from "../../utils/logger";
 
-// SimpleInvoiceService - Genera factura simple al marcar como DELIVERED.
-import { SimpleInvoiceService } from "../../application/services/SimpleInvoiceService";
+// SaleInvoiceService - Genera la factura propia al confirmar el pago.
+import { SaleInvoiceService } from "../../application/services/SaleInvoiceService";
 
 // GameTokenService - Emite ficha de juego al confirmar el pago (PAID).
 import { GameTokenService } from "../../application/services/GameTokenService";
@@ -47,7 +47,7 @@ export class OrderController {
     private readonly earnPointsUseCase: EarnPointsAfterOrderUseCase,
     private readonly orderStatusHistoryRepo: IOrderStatusHistoryRepository,
     private readonly emailService: IEmailService,
-    private readonly simpleInvoiceService?: SimpleInvoiceService,
+    private readonly saleInvoiceService?: SaleInvoiceService,
     private readonly gameTokenService?: GameTokenService,
   ) {}
 
@@ -214,20 +214,13 @@ export class OrderController {
 
       // -- Paso 5: Acciones disparadas por el nuevo estado.
 
-      // 5a. DELIVERED: disparar hooks post-entrega sin bloquear la respuesta HTTP.
-      // setImmediate garantiza que el 200 se envie antes de ejecutar factura,
-      // puntos y gramos. Si algo falla, se registra en log pero el cambio
-      // de estado ya fue persistido.
+      // 5a. DELIVERED: hooks post-entrega (puntos y gramos) sin bloquear la respuesta.
       if (newStatus === OrderStatus.DELIVERED) {
-        const svc = this.simpleInvoiceService;
         const pointsUC = this.earnPointsUseCase;
         const userId = currentOrder.userId;
 
         setImmediate(async () => {
           try {
-            if (svc) {
-              await svc.generateAndSend(orderId);
-            }
             await pointsUC.execute(orderId, userId);
           } catch (err) {
             logger.error("Error post-delivery hook", { orderId, err });
@@ -235,33 +228,33 @@ export class OrderController {
         });
       }
 
-      // 5b. PAID: emitir ficha de juego para que el cliente pueda jugar.
+      // 5b. PAID: emitir factura propia y ficha de juego.
       if (newStatus === OrderStatus.PAID) {
         const tokenSvc = this.gameTokenService;
+        const invoiceSvc = this.saleInvoiceService;
         const userId = currentOrder.userId;
 
-        if (tokenSvc) {
-          setImmediate(async () => {
+        setImmediate(async () => {
+          try {
+            if (invoiceSvc) {
+              await invoiceSvc.issueAndSend(orderId);
+            }
+          } catch (err) {
+            logger.warn("Failed to issue sale invoice on PAID", { orderId, error: err });
+          }
+
+          if (tokenSvc) {
             try {
               await tokenSvc.issueToken(userId, orderId);
               logger.info("Game token issued on PAID", { orderId, userId });
             } catch (err) {
               logger.warn("Failed to issue game token on PAID", { orderId, error: err });
             }
-          });
-        }
+          }
+        });
 
         logger.info("Order paid", { orderId, orderNumber: currentOrder.orderNumber });
       }
-
-      // 5c. WhatsApp: notificacion al cliente via Twilio (stub hasta Parte 7).
-      // Se registra en log para mantener trazabilidad del contacto pendiente.
-      logger.info("WhatsApp notification stub: order status changed", {
-        phone: currentOrder.user?.phone,
-        orderId,
-        from: currentOrder.status,
-        to: newStatus,
-      });
 
       // 5d. Email: notificar al cliente del nuevo estado del pedido.
       // Falla silenciosamente para no bloquear la respuesta al operador.

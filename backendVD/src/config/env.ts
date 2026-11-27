@@ -28,27 +28,12 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: numericString(900000),
   RATE_LIMIT_MAX: numericString(100),
 
-  // DIAN (facturacion electronica) — opcionales
-  DIAN_ENV: z.string().default("test"),
-  DIAN_API_URL: z.string().default("https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc"),
-  DIAN_NIT: z.string().default(""),
-  DIAN_NIT_CHECK_DIGIT: z.string().default("0"),
-  DIAN_COMPANY_NAME: z.string().default("Variedades Danni"),
-  DIAN_EMAIL: z.string().default("facturas@variedadesdanni.co"),
-  DIAN_PHONE: z.string().default(""),
-  DIAN_ADDRESS: z.string().default(""),
-  DIAN_CITY_CODE: z.string().default("63001"),
-  DIAN_CITY_NAME: z.string().default("Armenia"),
-  DIAN_DEPARTMENT_CODE: z.string().default("63"),
-  DIAN_DEPARTMENT_NAME: z.string().default("Quindio"),
-  DIAN_TAX_REGIME: z.string().default("48"),
-  DIAN_SOFTWARE_ID: z.string().default(""),
-  DIAN_SOFTWARE_PIN: z.string().default(""),
-  DIAN_CERT_PATH: z.string().default("./certs/certificado.pfx"),
-  DIAN_CERT_PASSWORD: z.string().default(""),
-
-  // Datos de negocio para factura simple
+  // Datos del negocio para la factura propia
   BUSINESS_NIT: z.string().default(""),
+  BUSINESS_NAME: z.string().default("Variedades DANII"),
+  BUSINESS_ADDRESS: z.string().default("Armenia, Quindío, Colombia"),
+  BUSINESS_PHONE: z.string().default("300 383 7442"),
+  BUSINESS_CITY: z.string().default("Armenia, Quindío"),
 
   // Email (SMTP) — opcionales, el servicio maneja la ausencia gracefully
   EMAIL_HOST: z.string().default("smtp-relay.brevo.com"),
@@ -105,26 +90,6 @@ export const env = {
     max: v.RATE_LIMIT_MAX,
   },
 
-  dian: {
-    env: v.DIAN_ENV,
-    apiUrl: v.DIAN_API_URL,
-    nit: v.DIAN_NIT,
-    nitCheckDigit: v.DIAN_NIT_CHECK_DIGIT,
-    companyName: v.DIAN_COMPANY_NAME,
-    email: v.DIAN_EMAIL,
-    phone: v.DIAN_PHONE,
-    address: v.DIAN_ADDRESS,
-    cityCode: v.DIAN_CITY_CODE,
-    cityName: v.DIAN_CITY_NAME,
-    departmentCode: v.DIAN_DEPARTMENT_CODE,
-    departmentName: v.DIAN_DEPARTMENT_NAME,
-    taxRegime: v.DIAN_TAX_REGIME,
-    softwareId: v.DIAN_SOFTWARE_ID,
-    softwarePin: v.DIAN_SOFTWARE_PIN,
-    certPath: v.DIAN_CERT_PATH,
-    certPassword: v.DIAN_CERT_PASSWORD,
-  },
-
   email: {
     host: v.EMAIL_HOST,
     port: v.EMAIL_PORT,
@@ -136,9 +101,10 @@ export const env = {
 
   business: {
     nit: v.BUSINESS_NIT,
-    name: v.BUSINESS_NIT ? "Variedades DANII" : "Variedades DANII",
-    address: "Armenia, Quindío, Colombia",
-    phone: "300 383 7442",
+    name: v.BUSINESS_NAME,
+    address: v.BUSINESS_ADDRESS,
+    phone: v.BUSINESS_PHONE,
+    city: v.BUSINESS_CITY,
   },
 
   admin: {

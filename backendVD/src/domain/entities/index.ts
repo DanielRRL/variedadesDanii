@@ -58,10 +58,6 @@ export type { EmailVerificationProps } from "./EmailVerification";
 export { PasswordReset } from "./PasswordReset";
 export type { PasswordResetProps } from "./PasswordReset";
 
-// Entidad de facturacion electronica DIAN.
-export { ElectronicInvoice, InvoiceStatus } from "./ElectronicInvoice";
-export type { ElectronicInvoiceProps } from "./ElectronicInvoice";
-
 // Entidades del sistema de gamificacion (gramos).
 export { GramAccount, GramSourceType } from "./GramAccount";
 export type { GramAccountProps } from "./GramAccount";

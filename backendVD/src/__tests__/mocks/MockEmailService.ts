@@ -17,10 +17,9 @@ export const mockEmailService: IEmailService = {
   sendVerificationEmail:  vi.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
   sendOrderConfirmation:  vi.fn().mockResolvedValue(undefined),
-  sendInvoiceEmail:       vi.fn().mockResolvedValue(undefined),
   sendLoyaltyLevelUp:     vi.fn().mockResolvedValue(undefined),
   sendOrderStatusUpdate:  vi.fn().mockResolvedValue(undefined),
   sendReferralReward:     vi.fn().mockResolvedValue(undefined),
   sendLowStockAlert:      vi.fn().mockResolvedValue(undefined),
-  sendSimpleInvoice:      vi.fn().mockResolvedValue(undefined),
+  sendSaleInvoice:        vi.fn().mockResolvedValue(undefined),
 };

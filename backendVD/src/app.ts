@@ -58,8 +58,6 @@ import { PrismaLoyaltyRepository } from "./infrastructure/repositories/PrismaLoy
 import { PrismaReferralRepository } from "./infrastructure/repositories/PrismaReferralRepository";
 // PrismaOrderStatusHistoryRepository - Log inmutable de transiciones de estado de pedidos.
 import { PrismaOrderStatusHistoryRepository } from "./infrastructure/repositories/PrismaOrderStatusHistoryRepository";
-// PrismaInvoiceRepository - Facturas electronicas DIAN.
-import { PrismaInvoiceRepository } from "./infrastructure/repositories/PrismaInvoiceRepository";
 // PrismaGramRepository - Billetera y transacciones de gramos.
 import { PrismaGramRepository } from "./infrastructure/repositories/PrismaGramRepository";
 // PrismaGameTokenRepository - Fichas de juego (ruleta y puzzle).
@@ -80,24 +78,20 @@ import { EmailService } from "./infrastructure/notifications/EmailService";
 import { LoyaltyService } from "./application/services/LoyaltyService";
 // ReferralService - Generacion y aplicacion de codigos de referido.
 import { ReferralService } from "./application/services/ReferralService";
-// InvoiceService - Ciclo de vida de facturas electronicas DIAN.
-import { InvoiceService } from "./application/services/InvoiceService";
 // ReportService - Genera reportes CSV y PDF descargables para el panel admin.
 import { ReportService } from "./application/services/ReportService";
 // GramService - Acumulacion y canje de gramos.
 import { GramService } from "./application/services/GramService";
 // GameTokenService - Fichas de juego (ruleta y puzzle).
 import { GameTokenService } from "./application/services/GameTokenService";
-// SimpleInvoiceService - Factura simple (no DIAN).
-import { SimpleInvoiceService } from "./application/services/SimpleInvoiceService";
+// SaleInvoiceService - Factura propia (no electronica).
+import { SaleInvoiceService } from "./application/services/SaleInvoiceService";
 // SalesService - Ventas presenciales (POS).
 import { SalesService } from "./application/services/SalesService";
 
 // --- Casos de uso: orquestan la logica de negocio compleja ---
 // CreateOrderUseCase - Crear orden con validacion de stock y descuentos.
 import { CreateOrderUseCase } from "./application/usecases/CreateOrderUseCase";
-// GenerateInvoiceUseCase - Factura electronica DIAN.
-import { GenerateInvoiceUseCase } from "./application/usecases/GenerateInvoiceUseCase";
 // EarnPointsAfterOrderUseCase - Acredita puntos de fidelizacion al entregar.
 import { EarnPointsAfterOrderUseCase } from "./application/usecases/EarnPointsAfterOrderUseCase";
 
@@ -120,14 +114,12 @@ import { GameTokenController } from "./interfaces/controllers/GameTokenControlle
 import { EssenceRedemptionController } from "./interfaces/controllers/EssenceRedemptionController";
 // LoyaltyController - Puntos del programa de fidelizacion y referidos.
 import { LoyaltyController } from "./interfaces/controllers/LoyaltyController";
-// InvoiceController - Consulta y gestion de facturas electronicas.
-import { InvoiceController } from "./interfaces/controllers/InvoiceController";
+// SaleInvoiceController - Factura propia de la venta.
+import { SaleInvoiceController } from "./interfaces/controllers/SaleInvoiceController";
 // POSController - Ventas presenciales.
 import { POSController } from "./interfaces/controllers/POSController";
 // FavoriteController - Favoritos de productos y esencias.
 import { FavoriteController } from "./interfaces/controllers/FavoriteController";
-// DianSoapClient - Gateway de facturacion (STUB hasta completar habilitacion DIAN).
-import { DianSoapClient } from "./infrastructure/invoice/DianSoapClient";
 
 // --- Fabricas de rutas: cada una recibe su controlador y retorna un Router ---
 import { createAuthRoutes } from "./interfaces/routes/authRoutes";
@@ -152,8 +144,8 @@ import { createAdminProductRoutes } from "./interfaces/routes/productRoutes";
 import { createChallengeRoutes } from "./interfaces/routes/challengeRoutes";
 // createLoyaltyRoutes, createAdminLoyaltyRoutes - Fidelizacion y referidos.
 import { createLoyaltyRoutes, createAdminLoyaltyRoutes } from "./interfaces/routes/loyaltyRoutes";
-// createInvoiceRoutes, createAdminInvoiceRoutes - Facturas electronicas DIAN.
-import { createInvoiceRoutes, createAdminInvoiceRoutes } from "./interfaces/routes/invoiceRoutes";
+// createSaleInvoiceRoutes, createAdminSaleInvoiceRoutes - Facturas propias.
+import { createSaleInvoiceRoutes, createAdminSaleInvoiceRoutes } from "./interfaces/routes/saleInvoiceRoutes";
 // createPOSRoutes - Ventas presenciales (POS).
 import { createPOSRoutes } from "./interfaces/routes/posRoutes";
 // createFavoriteRoutes - Favoritos de usuario.
@@ -250,7 +242,6 @@ export function createApp(): express.Application {
   const loyaltyRepo = new PrismaLoyaltyRepository();
   const referralRepo = new PrismaReferralRepository();
   const orderStatusHistoryRepo = new PrismaOrderStatusHistoryRepository();
-  const invoiceRepo = new PrismaInvoiceRepository();
   const gramRepo = new PrismaGramRepository();
   const gameTokenRepo = new PrismaGameTokenRepository();
   const essenceRedemptionRepo = new PrismaEssenceRedemptionRepository();
@@ -270,18 +261,15 @@ export function createApp(): express.Application {
   const reportService = new ReportService();
   const loyaltyService = new LoyaltyService(loyaltyRepo, userRepo, emailService);
   const referralService = new ReferralService(referralRepo, loyaltyService, userRepo);
-  const dianClient = new DianSoapClient();
-  const invoiceService = new InvoiceService(invoiceRepo, orderRepo, dianClient, emailService);
   const gramService = new GramService(gramRepo, essenceRedemptionRepo, emailService);
   const gameTokenService = new GameTokenService(gameTokenRepo, gramService);
-  const simpleInvoiceService = new SimpleInvoiceService(emailService, orderRepo);
+  const saleInvoiceService = new SaleInvoiceService(emailService, orderRepo);
   const salesService = new SalesService(
     orderRepo,
     productRepo,
     inventoryService,
     gameTokenService,
-    simpleInvoiceService,
-    emailService,
+    saleInvoiceService,
   );
 
   // 3. Instanciar casos de uso (inyectando repos y servicios)
@@ -292,7 +280,6 @@ export function createApp(): express.Application {
     inventoryService,
     loyaltyService,
   );
-  const generateInvoiceUseCase = new GenerateInvoiceUseCase(invoiceService);
   const earnPointsAfterOrderUseCase = new EarnPointsAfterOrderUseCase(
     loyaltyService,
     orderRepo,
@@ -305,7 +292,7 @@ export function createApp(): express.Application {
   const essenceController = new EssenceController(essenceRepo, inventoryService);
   const bottleController = new BottleController(bottleRepo, inventoryService);
   const productController = new ProductController(productRepo);
-  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, orderStatusHistoryRepo, emailService, simpleInvoiceService, gameTokenService);
+  const orderController = new OrderController(createOrderUseCase, orderRepo, earnPointsAfterOrderUseCase, orderStatusHistoryRepo, emailService, saleInvoiceService, gameTokenService);
   const inventoryController = new InventoryController(inventoryService);
   const paymentController = new PaymentController(paymentRepo, orderRepo);
   const adminController = new AdminController(adminService, reportService);
@@ -313,7 +300,7 @@ export function createApp(): express.Application {
   const gameTokenController = new GameTokenController(gameTokenService, gameTokenRepo);
   const essenceRedemptionController = new EssenceRedemptionController(essenceRedemptionRepo, gramService);
   const loyaltyController = new LoyaltyController(loyaltyService, referralService);
-  const invoiceController = new InvoiceController(invoiceService, invoiceRepo, orderRepo);
+  const saleInvoiceController = new SaleInvoiceController(saleInvoiceService, orderRepo);
   const posController = new POSController(salesService, orderRepo);
   const favoriteController = new FavoriteController();
 
@@ -345,8 +332,8 @@ export function createApp(): express.Application {
   app.use("/api/challenges", createChallengeRoutes(adminController));
   app.use("/api/loyalty", createLoyaltyRoutes(loyaltyController));
   app.use("/api/admin/loyalty", createAdminLoyaltyRoutes(loyaltyController));
-  app.use("/api/invoices", createInvoiceRoutes(invoiceController));
-  app.use("/api/admin/invoices", createAdminInvoiceRoutes(invoiceController));
+  app.use("/api/invoices", createSaleInvoiceRoutes(saleInvoiceController));
+  app.use("/api/admin/invoices", createAdminSaleInvoiceRoutes(saleInvoiceController));
   app.use("/api/admin/upload", createUploadRoutes());
   app.use("/api/pos", createPOSRoutes(posController));
   app.use("/api/favorites", createFavoriteRoutes(favoriteController));

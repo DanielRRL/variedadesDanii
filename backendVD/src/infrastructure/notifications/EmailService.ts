@@ -22,7 +22,7 @@ import nodemailer, { Transporter } from "nodemailer";
 import Handlebars from "handlebars";
 
 import { IEmailService, OrderItemEmailData } from "../../application/services/IEmailService";
-import { SimpleInvoiceData } from "../../application/services/SimpleInvoiceService";
+import { SaleInvoiceData } from "../../application/services/SaleInvoiceService";
 import { env } from "../../config/env";
 import logger, { maskEmail } from "../../utils/logger";
 
@@ -122,12 +122,18 @@ export class EmailService implements IEmailService {
     to: string;
     subject: string;
     html: string;
+    attachments?: Array<{
+      filename: string;
+      content: Buffer;
+      contentType: string;
+    }>;
   }): Promise<void> {
     const mailOptions = {
       from: this.from,
       to: options.to,
       subject: options.subject,
       html: options.html,
+      attachments: options.attachments,
     };
 
     try {
@@ -238,26 +244,30 @@ export class EmailService implements IEmailService {
     });
   }
 
-  /** Envia la factura electronica con el enlace de descarga del PDF. */
-  async sendInvoiceEmail(
+  /** Envia la factura propia con el PDF adjunto (el PDF no se persiste). */
+  async sendSaleInvoice(
     to: string,
-    data: {
-      orderNumber: string;
-      invoicePdfUrl: string;
-      clientName: string;
-      invoiceNumber?: string;
-    }
+    invoice: SaleInvoiceData,
+    pdf?: Buffer,
   ): Promise<void> {
-    const html = this.renderTemplate("invoice", {
-      clientName: data.clientName,
-      orderNumber: data.orderNumber,
-      invoiceNumber: data.invoiceNumber ?? "",
-      invoicePdfUrl: data.invoicePdfUrl,
-    });
+    if (!to) {
+      logger.warn("[EmailService] sendSaleInvoice: sin email de destino, omitiendo envio", {
+        invoiceNumber: invoice.invoiceNumber,
+      });
+      return;
+    }
+    const html = this.renderTemplate("simple-invoice", invoice as any);
     await this.sendMail({
       to,
-      subject: `Tu factura electronica ${data.invoiceNumber ?? ""} – Variedades DANII`,
+      subject: `Factura ${invoice.invoiceNumber} – Variedades DANII`,
       html,
+      attachments: pdf
+        ? [{
+            filename: `${invoice.invoiceNumber}.pdf`,
+            content: pdf,
+            contentType: "application/pdf",
+          }]
+        : undefined,
     });
   }
 
@@ -308,22 +318,6 @@ export class EmailService implements IEmailService {
     await this.sendMail({
       to,
       subject: `[ALERTA] Stock bajo – ${data.essenceName} | Variedades DANII`,
-      html,
-    });
-  }
-
-  /** Envia la factura simple (no DIAN) al cliente por correo. */
-  async sendSimpleInvoice(to: string, invoice: SimpleInvoiceData): Promise<void> {
-    if (!to) {
-      logger.warn("[EmailService] sendSimpleInvoice: sin email de destino, omitiendo envio", {
-        invoiceNumber: invoice.invoiceNumber,
-      });
-      return;
-    }
-    const html = this.renderTemplate("simple-invoice", invoice as any);
-    await this.sendMail({
-      to,
-      subject: `Factura ${invoice.invoiceNumber} – Variedades DANII`,
       html,
     });
   }

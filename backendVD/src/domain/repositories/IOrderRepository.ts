@@ -69,4 +69,23 @@ export interface IOrderRepository {
 
   /** Actualiza campos arbitrarios de un pedido. */
   update(id: string, data: Record<string, unknown>): Promise<any>;
+
+  /**
+   * Reserva de forma atomica el siguiente numero de factura anual y lo asigna
+   * a la orden. Si la orden ya tiene numero, retorna el existente.
+   */
+  claimInvoiceNumber(
+    orderId: string,
+    year: number
+  ): Promise<{ invoiceNumber: string; issuedAt: Date }>;
+
+  /** Marca la factura como enviada por correo. */
+  markInvoiceEmailed(orderId: string, emailedAt: Date): Promise<void>;
+
+  /** Lista ordenes con factura emitida, paginadas para el panel admin. */
+  findInvoices(filters: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<{ data: any[]; total: number }>;
 }

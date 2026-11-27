@@ -7,7 +7,7 @@
  * en src/infrastructure/notifications/EmailService.ts.
  */
 
-import { SimpleInvoiceData } from "./SimpleInvoiceService";
+import { SaleInvoiceData } from "./SaleInvoiceService";
 
 /** Representa un item individual dentro de un pedido. */
 export interface OrderItemEmailData {
@@ -80,29 +80,7 @@ export interface IEmailService {
   ): Promise<void>;
 
   /**
-   * Envia la factura electronica al cliente con el enlace de descarga del PDF.
-   * Se dispara cuando la factura cambia a estado ACCEPTED en la DIAN.
-   * @param to                   - Correo del cliente.
-   * @param data.orderNumber      - Numero del pedido asociado a la factura.
-   * @param data.invoicePdfUrl    - URL publica y firmada del PDF de la factura.
-   * @param data.clientName       - Nombre del cliente para el saludo.
-   */
-  sendInvoiceEmail(
-    to: string,
-    data: {
-      orderNumber: string;
-      invoicePdfUrl: string;
-      clientName: string;
-    }
-  ): Promise<void>;
-
-  /**
    * Felicita al cliente cuando sube de nivel en el programa de fidelizacion.
-   * Se dispara despues de que el servicio de loyalty actualiza el nivel de la cuenta.
-   * @param to                 - Correo del cliente.
-   * @param data.clientName    - Nombre del cliente.
-   * @param data.newLevel      - Nombre del nuevo nivel (PREFERRED, VIP).
-   * @param data.discountPct   - Porcentaje de descuento activo a partir de ahora.
    */
   sendLoyaltyLevelUp(
     to: string,
@@ -114,12 +92,7 @@ export interface IEmailService {
   ): Promise<void>;
 
   /**
-   * Notifica al cliente que uno de sus referidos uso su codigo y le otorga puntos.
-   * Se dispara cuando el servicio de referidos procesa la recompensa (rewardGiven=true).
-   * @param to              - Correo del cliente referidor.
-   * @param data.clientName - Nombre del cliente referidor.
-   * @param data.points     - Cantidad de puntos acreditados por el referido.
-   * @param data.friendName - Nombre del amigo que uso el codigo.
+   * Notifica al cliente que un referido uso su codigo y le otorgo puntos.
    */
   sendReferralReward(
     to: string,
@@ -131,12 +104,7 @@ export interface IEmailService {
   ): Promise<void>;
 
   /**
-   * Alerta al administrador cuando el stock de una esencia cae por debajo del minimo.
-   * Se dispara desde el servicio de inventario al detectar stock critico.
-   * @param to                   - Correo del administrador.
-   * @param data.essenceName      - Nombre de la esencia con stock critico.
-   * @param data.currentGrams     - Stock actual en gramos segun el sistema.
-   * @param data.minGrams         - Umbral minimo configurado para esta esencia.
+   * Alerta al administrador cuando el stock cae por debajo del minimo.
    */
   sendLowStockAlert(
     to: string,
@@ -148,11 +116,14 @@ export interface IEmailService {
   ): Promise<void>;
 
   /**
-   * Envia la factura simple (no DIAN) al cliente por correo.
-   * Si to esta vacio (cliente presencial sin email), la implementacion
-   * debe loguear warn y retornar sin lanzar error.
+   * Envia la factura propia de la venta, con el PDF adjunto.
    * @param to      - Correo del cliente.
-   * @param invoice - Datos completos de la factura simple.
+   * @param invoice - Datos completos de la factura.
+   * @param pdf     - PDF generado en memoria (no se persiste).
    */
-  sendSimpleInvoice(to: string, invoice: SimpleInvoiceData): Promise<void>;
+  sendSaleInvoice(
+    to: string,
+    invoice: SaleInvoiceData,
+    pdf?: Buffer,
+  ): Promise<void>;
 }
