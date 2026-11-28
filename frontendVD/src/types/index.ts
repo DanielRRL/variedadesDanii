@@ -285,6 +285,7 @@ export interface Product {
   active: boolean;
   /** Available units in warehouse. */
   stockUnits: number;
+  mlQuantity?: number | null;
   /** Si el envío es gratis en Armenia al incluir el producto. */
   freeShipping?: boolean;
   brand?: string | null;

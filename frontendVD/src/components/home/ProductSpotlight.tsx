@@ -102,6 +102,7 @@ export function ProductSpotlight({ highlights, onAdd }: ProductSpotlightProps) {
             const href = item.kind === 'ESSENCE' ? `/esencia/${item.id}` : `/productos/${item.id}`;
             const favorited = isFavorited(item.kind === 'ESSENCE' ? 'essence' : 'product', item.id);
             const meta = [
+              item.brand,
               item.family,
               item.productType === 'LOTION' ? 'Loción' : item.productType,
               item.gender === 'MUJER' ? 'Mujer' : item.gender === 'HOMBRE' ? 'Hombre' : 'Unisex',

@@ -1,434 +1,348 @@
-/**
- * EssenceDetailPage — Order configurator for a single perfume essence.
- * Route: /esencia/:id
- *
- * Critical conversion screen. Every interaction updates price totals in real-time.
- *
- * Sections:
- *  1. Image header          — full-width hero with back / heart / share actions
- *  2. Product info          — name, rating, family, inspiration, stock, description
- *  3. Oz selector           — 3 preset cards + custom input. Drives ALL price calcs.
- *  4. Points preview        — gamification hook (auth only).
- *  5. Total display         — real-time breakdown.
- *  6. Add-to-cart button    — writes to cartStore. No API call at this stage.
- */
-
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft, Heart, Share2, Star,
-  TestTube,
-  ShoppingCart, AlertCircle, RefreshCw, MessageCircle,
-} from 'lucide-react';
-import { clsx } from 'clsx';
-import { getEssenceById } from '../services/api';
-import { useCartStore } from '../stores/cartStore';
+import { ChevronRight, Heart, MessageCircle, Share2, ShoppingBag } from 'lucide-react';
+import { getEssenceById, getEssences } from '../services/api';
 import { useAuthStore } from '../stores/authStore';
+import { useCartStore } from '../stores/cartStore';
 import { useFavoriteStore } from '../stores/favoriteStore';
-import { StockIndicator } from '../components/catalog/StockIndicator';
+import { useToastStore } from '../stores/toastStore';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
-import { formatCOP } from '../utils/format';
-import {
-  OZ_TO_ML,
-  getEssencePrice,
-  buildOzOptions,
-} from '../utils/priceCalculator';
-import { getImageSrc } from '../utils/imageUtils';
+import { StoreFooter } from '../components/layout/StoreFooter';
+import { FloatingWhatsApp } from '../components/layout/FloatingWhatsApp';
+import { HomeHeader } from '../components/home/HomeHeader';
+import { HomeTrustBar } from '../components/home/HomeTrustBar';
+import { CatalogCard } from '../components/catalog/CatalogCard';
+import { ScentProfile } from '../components/catalog/ScentProfile';
 import { Seo } from '../components/seo/Seo';
 import { essenceJsonLd } from '../utils/structuredData';
+import { formatCOP } from '../utils/format';
+import { getImageSrc } from '../utils/imageUtils';
+import { getEssencePrice } from '../utils/priceCalculator';
 import { BUSINESS, productWhatsappUrl } from '../config/business';
 import type { Essence, Product } from '../types';
-import styles from './EssenceDetailPage.module.css';
+import type { CatalogEntry } from '../types/catalog';
+import styles from './ProductPage.module.css';
 
 const GENDER_LABELS: Record<string, string> = {
-  MUJER: 'Mujer', HOMBRE: 'Hombre', UNISEX: 'Unisex',
+  MUJER: 'Mujer',
+  HOMBRE: 'Hombre',
+  UNISEX: 'Unisex',
 };
 
-interface ToastState {
-  visible: boolean;
-  message: string;
-  type: 'success' | 'info' | 'error';
+function parseEssences(data: unknown): Essence[] {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>;
+    if (Array.isArray(record.essences)) return record.essences as Essence[];
+    if (record.data && typeof record.data === 'object') {
+      const inner = record.data as Record<string, unknown>;
+      if (Array.isArray(inner.essences)) return inner.essences as Essence[];
+      if (Array.isArray(inner)) return inner as Essence[];
+    }
+    if (Array.isArray(record.data)) return record.data as Essence[];
+  }
+  return [];
 }
 
-function StarRating({ rating = 0, reviewCount = 0 }: { rating?: number; reviewCount?: number }) {
-  return (
-    <div className={styles.starRating} aria-label={`${rating} de 5 estrellas`}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className={styles.starWrap}>
-          <Star size={14} className={styles.starOutline} strokeWidth={1.5} />
-          {rating >= i + 1 && (
-            <span className={styles.starFilled}>
-              <Star size={14} strokeWidth={1.5} />
-            </span>
-          )}
-          {rating >= i + 0.5 && rating < i + 1 && (
-            <span className={styles.starHalf}>
-              <Star size={14} strokeWidth={1.5} />
-            </span>
-          )}
-        </span>
-      ))}
-      {reviewCount > 0 && (
-        <span className={styles.starCount}>
-          {rating.toFixed(1)} ({reviewCount} {reviewCount === 1 ? 'reseña' : 'reseñas'})
-        </span>
-      )}
-    </div>
-  );
+function toEntry(essence: Essence): CatalogEntry {
+  return {
+    id: essence.id,
+    kind: 'ESSENCE',
+    name: essence.name,
+    productType: 'ESSENCE',
+    gender: essence.gender ?? 'UNISEX',
+    price: getEssencePrice(1, false),
+    stock: essence.currentStockMl ?? 0,
+    freeShipping: Boolean(essence.freeShipping),
+    photoUrl: essence.photoUrl,
+    brand: essence.house?.name ?? essence.inspirationBrand ?? null,
+    family: essence.olfactiveFamily?.name ?? null,
+    familyTags: [essence.olfactiveFamily?.name, ...(essence.olfactiveTags ?? []).map((tag) => tag.name)].filter((name): name is string => Boolean(name)),
+    createdAt: (essence as Essence & { createdAt?: string }).createdAt,
+  };
 }
 
 export default function EssenceDetailPage() {
-  const { id }        = useParams<{ id: string }>();
-  const navigate      = useNavigate();
-  const addItem       = useCartStore((s) => s.addItem);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const cartItems = useCartStore((state) => state.items);
+  const addItem = useCartStore((state) => state.addItem);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const isFavorited = useFavoriteStore((state) => state.isFavorited);
+  const toggleFavorite = useFavoriteStore((state) => state.toggle);
+  const addToast = useToastStore((state) => state.addToast);
+  const [selectedOz, setSelectedOz] = useState(1);
+  const [customOz, setCustomOz] = useState('');
+  const [useCustomOz, setUseCustomOz] = useState(false);
+  const [added, setAdded] = useState(false);
 
-  const isFavorited = useFavoriteStore((s) => s.isFavorited);
-  const toggleFavorite = useFavoriteStore((s) => s.toggle);
-  const favorited = id ? isFavorited('essence', id) : false;
-
-  const [toast, setToast] = useState<ToastState>({ visible: false, message: '', type: 'success' });
-
-  const showToast = (message: string, type: ToastState['type'] = 'success') => {
-    setToast({ visible: true, message, type });
-    setTimeout(() => setToast((t) => ({ ...t, visible: false })), 3500);
-  };
-
-  const [selectedOz,    setSelectedOz]    = useState<number>(1);
-  const [customOz,      setCustomOz]      = useState<string>('');
-  const [useCustom,     setUseCustom]     = useState(false);
-
-  const {
-    data:      essenceRes,
-    isLoading: essenceLoading,
-    isError:   essenceError,
-    refetch:   refetchEssence,
-  } = useQuery({
+  const { data: essenceRes, isLoading, isError } = useQuery({
     queryKey: ['essence', id],
-    queryFn:  () => getEssenceById(id!),
-    enabled:  !!id,
-    staleTime: 5 * 60 * 1000,
+    queryFn: () => getEssenceById(id!),
+    enabled: Boolean(id),
+    staleTime: 5 * 60_000,
   });
-
   const essence: Essence | null = essenceRes?.data ?? null;
 
-  const effectiveOz = useCustom
-    ? (parseFloat(customOz) || 0)
-    : selectedOz;
+  const { data: essencesRes } = useQuery({
+    queryKey: ['essences', 'related'],
+    queryFn: () => getEssences({ limit: 200 }),
+    staleTime: 2 * 60_000,
+  });
+  const related = useMemo(() => {
+    if (!essence) return [];
+    const family = essence.olfactiveFamily?.name?.toLowerCase();
+    return parseEssences(essencesRes?.data ?? essencesRes)
+      .filter((item) => item.id !== essence.id && item.active !== false && (!family || item.olfactiveFamily?.name?.toLowerCase() === family))
+      .slice(0, 4)
+      .map(toEntry);
+  }, [essence, essencesRes]);
 
-  const essencePrice = essence ? getEssencePrice(effectiveOz, false) : 0;
+  const effectiveOz = useCustomOz ? Number.parseFloat(customOz) || 0 : selectedOz;
+  const price = essence ? getEssencePrice(effectiveOz, false) : 0;
+  const outOfStock = !essence || (essence.currentStockMl ?? 0) <= 0;
+  const canAdd = Boolean(essence && !outOfStock && effectiveOz > 0);
+  const favorited = id ? isFavorited('essence', id) : false;
+  const hasScent = Boolean(
+    essence?.topNotes?.length ||
+    essence?.heartNotes?.length ||
+    essence?.baseNotes?.length ||
+    essence?.intensity ||
+    essence?.durationHours,
+  );
 
-  const lineTotal = essencePrice;
-
-  const ozOptions = buildOzOptions(false);
-
-  const isOutOfStock   = (essence?.currentStockMl ?? 1) === 0;
-  const isInvalidOz    = effectiveOz <= 0;
-  const canAddToCart   = !isOutOfStock && effectiveOz > 0 && !isInvalidOz;
-
-  const handlePresetOz = (oz: number) => {
-    setUseCustom(false);
-    setCustomOz('');
-    setSelectedOz(oz);
+  const handleFavorite = async () => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      if (id) await toggleFavorite('essence', id);
+    } catch {
+      addToast('No pudimos guardar el favorito.', 'error');
+    }
   };
 
-  const handleCustomOz = (value: string) => {
-    setCustomOz(value);
-    setUseCustom(true);
+  const handleShare = async () => {
+    if (!essence) return;
+    const url = window.location.href;
+    if (navigator.share) {
+      await navigator.share({ title: essence.name, url }).catch(() => null);
+    } else {
+      await navigator.clipboard.writeText(url).catch(() => null);
+      addToast('Enlace copiado.', 'success');
+    }
   };
 
-  const handleAddToCart = () => {
-    if (!essence || !canAddToCart) return;
-
-    addItem(
-      {
-        id: essence.id,
-        name: essence.name,
-        productType: 'ESSENCE_CATALOG' as Product['productType'],
-        price: essencePrice,
-        active: true,
-        stockUnits: 999,
-        photoUrl: essence.photoUrl,
-      } as Product,
-      1,
-      { essenceId: essence.id, oz: effectiveOz },
-    );
-
-    showToast(`¡${essence.name} agregado al carrito!`);
+  const handleAdd = () => {
+    if (!essence || !canAdd) return;
+    addItem({
+      id: essence.id,
+      name: essence.name,
+      productType: 'ESSENCE_CATALOG' as Product['productType'],
+      price,
+      active: true,
+      stockUnits: 999,
+      photoUrl: essence.photoUrl,
+    } as Product, 1, { essenceId: essence.id, oz: effectiveOz });
+    setAdded(true);
+    addToast(`${essence.name} agregado al carrito.`, 'success');
+    setTimeout(() => setAdded(false), 1600);
   };
 
   const handleWhatsApp = () => {
     if (!essence) return;
-    window.open(
-      productWhatsappUrl(essence.name, window.location.href),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    window.open(productWhatsappUrl(essence.name, window.location.href), '_blank', 'noopener,noreferrer');
   };
-
-  const handleHeart = async () => {
-    if (!isAuthenticated) { showToast('Inicia sesión para guardar favoritos', 'info'); return; }
-    try {
-      const { favorited: newFav } = await toggleFavorite('essence', id!);
-      showToast(newFav ? 'Añadido a favoritos' : 'Quitado de favoritos', 'info');
-    } catch { showToast('Error al guardar favorito', 'error'); }
-  };
-
-  const handleShare = () => {
-    if (navigator.share) {
-      navigator.share({ title: essence?.name, url: window.location.href }).catch(() => null);
-    } else {
-      navigator.clipboard.writeText(window.location.href).catch(() => null);
-      showToast('Enlace copiado', 'info');
-    }
-  };
-
-  if (essenceLoading) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.skeletonHero} />
-        <div className={styles.skeletonLoading}>
-          <div className={styles.skeletonText} />
-          <div className={styles.skeletonTextSm} />
-          <div className={styles.skeletonTextSm} />
-        </div>
-      </div>
-    );
-  }
-
-  if (essenceError || !essence) {
-    return (
-      <div className={styles.errorPage}>
-        <AlertCircle size={40} className={styles.errorIcon} strokeWidth={1.5} />
-        <p className={styles.errorText}>
-          No pudimos cargar esta esencia. Puede que ya no esté disponible.
-        </p>
-        <button onClick={() => refetchEssence()} className={styles.retryButton}>
-          <RefreshCw size={14} strokeWidth={2} /> Reintentar
-        </button>
-        <button onClick={() => navigate(-1)} className={styles.errorBackLink}>
-          Volver al catálogo
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.page}>
       <Seo
-        title={`${essence.name} — esencia al granel | Variedades DANII`}
-        description={
-          essence.description ||
-          `Compra ${essence.name} por onzas en Variedades DANII, Armenia. Precio desde ${formatCOP(getEssencePrice(1))}.`
-        }
-        path={`/esencia/${essence.id}`}
-        image={getImageSrc(essence.photoUrl)}
-        jsonLd={essenceJsonLd({
+        title={essence ? `${essence.name} — esencia al granel | Variedades DANII` : 'Esencia | Variedades DANII'}
+        description={essence?.description ?? 'Esencias preparadas en onzas en Armenia, Quindío.'}
+        path={`/esencia/${id ?? ''}`}
+        jsonLd={essence ? essenceJsonLd({
           name: essence.name,
           description: essence.description,
-          photoUrl: getImageSrc(essence.photoUrl),
-          price: getEssencePrice(1),
-          available: (essence.currentStockMl ?? 0) > 0,
+          photoUrl: essence.photoUrl,
+          price: getEssencePrice(1, false),
+          available: !outOfStock,
           url: `${BUSINESS.siteUrl}/esencia/${essence.id}`,
-        })}
+        }) : undefined}
       />
+      <HomeTrustBar />
+      <HomeHeader cartCount={cartItems.length} />
 
-      {/* ═══ Section 1 — Image header ═══ */}
-      <div className={styles.hero}>
-        {essence.photoUrl ? (
-          <img
-            src={getImageSrc(essence.photoUrl)}
-            alt={essence.name}
-            className={styles.heroImg}
-          />
-        ) : (
-          <div className={styles.heroPlaceholder}>
-            <span className={styles.heroPlaceholderLetter}>
-              {essence.name[0]?.toUpperCase()}
-            </span>
+      {isLoading && (
+        <main className={styles.main}>
+          <div className={styles.grid}>
+            <div className={styles.media} />
+            <div>
+              <div style={{ height: '2rem', background: '#eee5dc', borderRadius: '.5rem', width: '55%' }} />
+              <div style={{ height: '1rem', background: '#eee5dc', marginTop: '1rem', width: '35%' }} />
+            </div>
           </div>
-        )}
-        <button
-          onClick={() => navigate(-1)}
-          className={styles.heroBackBtn}
-          aria-label="Volver"
-        >
-          <ArrowLeft size={18} color="var(--color-text-primary)" strokeWidth={2} />
-        </button>
+        </main>
+      )}
 
-        <div className={styles.heroActions}>
-          <button
-            onClick={handleHeart}
-            className={styles.heroActionBtn}
-            aria-label={favorited ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-          >
-            <Heart
-              size={18}
-              color={favorited ? 'var(--color-brand-pink)' : 'var(--color-muted)'}
-              fill={favorited ? 'var(--color-brand-pink)' : 'none'}
-              strokeWidth={favorited ? 2.5 : 2}
-            />
-          </button>
-          <button
-            onClick={handleShare}
-            className={styles.heroActionBtn}
-            aria-label="Compartir"
-          >
-            <Share2 size={18} color="var(--color-muted)" strokeWidth={2} />
-          </button>
-        </div>
-      </div>
-
-      <div className={styles.content}>
-
-        {/* ═══ Section 2 — Product info ═══ */}
-        <div>
-          <h1 className={styles.productName}>{essence.name}</h1>
-
-          <p className={styles.productPrice}>Desde {formatCOP(getEssencePrice(1))}</p>
-
-          <div className={styles.ratingRow}>
-            <StarRating rating={essence.rating} reviewCount={essence.reviewCount} />
+      {isError && (
+        <main className={styles.main}>
+          <div className={styles.section}>
+            <h1 className={styles.title}>Esencia no disponible</h1>
+            <p className={styles.description}>No pudimos cargar esta esencia. Vuelve al catálogo para intentarlo de nuevo.</p>
+            <Link to="/catalogo?tipo=essence" className={styles.secondary}>Volver al catálogo</Link>
           </div>
+        </main>
+      )}
 
-          <div className={styles.productMeta}>
-            {essence.inspirationBrand && (
-              <span className={styles.metaPill}>
-                Inspirada en <span className={styles.metaPillBrand}>{essence.inspirationBrand}</span>
-              </span>
-            )}
-            {essence.olfactiveFamily && (
-              <span className={styles.metaPill}>
-                {essence.olfactiveFamily.name}
-              </span>
-            )}
-            {essence.gender && (
-              <span className={styles.metaPill}>
-                {GENDER_LABELS[essence.gender] ?? essence.gender}
-              </span>
-            )}
-          </div>
+      {essence && !isLoading && !isError && (
+        <main className={styles.main}>
+          <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
+            <Link to="/">Inicio</Link>
+            <ChevronRight size={12} />
+            <Link to="/catalogo">Catálogo</Link>
+            <ChevronRight size={12} />
+            <Link to="/catalogo?tipo=essence">Esencias</Link>
+            <ChevronRight size={12} />
+            <span>{essence.name}</span>
+          </nav>
 
-          <div className={styles.ratingRow}>
-            <StockIndicator
-              stockMl={essence.currentStockMl ?? 0}
-              minStockMl={essence.minStockGrams ?? 100}
-            />
-          </div>
+          <div className={styles.grid}>
+            <div className={styles.media}>
+              {essence.photoUrl ? <img src={getImageSrc(essence.photoUrl)} alt={essence.name} /> : null}
+              <div className={styles.mediaActions}>
+                <Link to="/catalogo?tipo=essence" className={styles.roundBtn} aria-label="Volver al catálogo">←</Link>
+                <div style={{ display: 'flex', gap: '.45rem' }}>
+                  <button type="button" className={styles.roundBtn} onClick={handleFavorite} aria-label={favorited ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
+                    <Heart size={17} fill={favorited ? 'currentColor' : 'none'} />
+                  </button>
+                  <button type="button" className={styles.roundBtn} onClick={handleShare} aria-label="Compartir esencia"><Share2 size={17} /></button>
+                </div>
+              </div>
+              {essence.freeShipping && <span className={styles.mediaNote}>Envío gratis en Armenia</span>}
+            </div>
 
-          {essence.description && (
-            <p className={styles.productDesc}>{essence.description}</p>
-          )}
-        </div>
+            <div className={styles.info}>
+              <p className={styles.eyebrow}>{GENDER_LABELS[essence.gender ?? 'UNISEX'] ?? 'Perfumería'} · Esencia en onzas</p>
+              <h1 className={styles.title}>{essence.name}</h1>
+              <p className={styles.meta}>
+                {essence.olfactiveFamily && <><span>{essence.olfactiveFamily.name}</span><span>·</span></>}
+                {essence.house && <><span>{essence.house.name}</span><span>·</span></>}
+                {essence.inspirationBrand && <span>Inspirado en {essence.inspirationBrand}</span>}
+              </p>
+              <p className={styles.price}>Desde {formatCOP(getEssencePrice(1, false))} <span className={styles.priceUnit}>/oz</span></p>
+              <p className={styles.stock}>
+                <span className={`${styles.stockDot} ${outOfStock ? styles.stockOut : ''}`} />
+                {outOfStock ? 'Agotado' : 'Disponible para preparar'}
+              </p>
+              {essence.description && <p className={styles.description}>{essence.description}</p>}
 
-        {/* ═══ Section 3 — Oz selector ═══ */}
-        <div className={styles.configCard}>
-          <div className={styles.configHeader}>
-            <TestTube size={16} className={styles.configIcon} strokeWidth={2} />
-            <h2 className={styles.configTitle}>¿Cuántas onzas quieres?</h2>
-          </div>
+              <div className={styles.section}>
+                <p className={styles.sectionTitle}>Elige tu presentación</p>
+                <div className={styles.ozGrid}>
+                  {[1, 2, 3].map((oz) => (
+                    <button
+                      type="button"
+                      key={oz}
+                      className={`${styles.ozOption} ${!useCustomOz && selectedOz === oz ? styles.ozOptionActive : ''}`}
+                      onClick={() => { setSelectedOz(oz); setUseCustomOz(false); setCustomOz(''); }}
+                    >
+                      <span className={styles.ozValue}>{oz} oz</span>
+                      <span className={styles.ozPrice}>{formatCOP(getEssencePrice(oz, false))}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className={styles.ozCustom}>
+                  <input
+                    className={styles.ozInput}
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={customOz}
+                    onChange={(event) => { setCustomOz(event.target.value); setUseCustomOz(true); }}
+                    placeholder="Otra"
+                    aria-label="Cantidad personalizada en onzas"
+                  />
+                  <span className={styles.ozHint}>onzas · {effectiveOz > 0 ? `${effectiveOz} oz` : 'ingresa una cantidad'}</span>
+                </div>
+                <div className={styles.summary}>
+                  <div className={styles.summaryRow}><span>Esencia {effectiveOz || 0} oz</span><span>{formatCOP(price)}</span></div>
+                  <div className={`${styles.summaryRow} ${styles.summaryTotal}`}><span>Total</span><span>{formatCOP(price)}</span></div>
+                </div>
+              </div>
 
-          <div className={styles.ozGrid}>
-            {ozOptions.map(({ oz, price }) => (
-              <button
-                key={oz}
-                onClick={() => handlePresetOz(oz)}
-                className={clsx(
-                  styles.ozCard,
-                  !useCustom && selectedOz === oz && styles.ozCardActive,
-                )}
-                aria-pressed={!useCustom && selectedOz === oz}
-              >
-                <span className={styles.ozValue}>{oz} OZ</span>
-                <span className={styles.ozPrice}>{formatCOP(price)}</span>
+              <button type="button" className={styles.primary} disabled={!canAdd} onClick={handleAdd}>
+                <ShoppingBag size={16} /> {outOfStock ? 'Agotado' : added ? 'Agregado al carrito' : 'Agregar al carrito'}
               </button>
-            ))}
-          </div>
+              <button type="button" className={styles.secondary} onClick={handleWhatsApp}>
+                <MessageCircle size={15} /> Consultar por WhatsApp
+              </button>
 
-          <div className={styles.customRow}>
-            <span className={styles.customLabel}>Otra cantidad:</span>
-            <input
-              type="number"
-              min={0.5}
-              step={0.5}
-              value={customOz}
-              onChange={(e) => handleCustomOz(e.target.value)}
-              placeholder="0"
-              className={clsx(styles.customInput, useCustom && styles.customInputActive)}
-              aria-label="Cantidad personalizada en onzas"
-            />
-            <span className={styles.customUnit}>oz</span>
-          </div>
-
-          {effectiveOz > 0 && (
-            <p className={styles.ozMlInfo}>
-              Equivalente a{' '}
-              <strong>{(effectiveOz * OZ_TO_ML).toFixed(2)} ml</strong>
-            </p>
-          )}
-        </div>
-
-        {effectiveOz > 0 && (
-          <div className={styles.totalCard}>
-            <p className={styles.totalTopLabel}>PAGO TOTAL</p>
-            <p className={styles.totalAmount}>{formatCOP(lineTotal)}</p>
-
-            <div className={styles.totalBreakdown}>
-              <div className={styles.totalLine}>
-                <span className={styles.totalLineLabel}>Esencia {effectiveOz} oz</span>
-                <span className={styles.totalLineValue}>{formatCOP(essencePrice)}</span>
+              <div className={styles.trust}>
+                <span><ShoppingBag size={12} /> Preparamos al momento</span>
+                <span><MessageCircle size={12} /> Asesoría real</span>
+                <span><span style={{ color: '#c99a3e' }}>●</span> Nequi / Bre-B</span>
               </div>
             </div>
           </div>
-        )}
 
-        {/* ═══ Section 6 — Add to cart ═══ */}
-        <button
-          onClick={handleAddToCart}
-          disabled={!canAddToCart}
-          className={clsx(styles.ctaButton, !canAddToCart && styles.ctaButtonDisabled)}
-          aria-disabled={!canAddToCart}
-        >
-          <ShoppingCart size={20} strokeWidth={2} />
-          {isOutOfStock
-            ? 'Agotado'
-            : effectiveOz === 0
-            ? 'Selecciona una cantidad'
-            : 'Agregar al Carrito'}
-        </button>
-
-        <button
-          type="button"
-          onClick={handleWhatsApp}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-brand-pink py-3 text-sm font-semibold text-brand-pink"
-        >
-          <MessageCircle size={18} /> Consultar por WhatsApp
-        </button>
-
-        {isOutOfStock && (
-          <p className={styles.outOfStockNote}>
-            Esta esencia no tiene stock disponible actualmente.
-          </p>
-        )}
-      </div>
-
-      {/* ── Toast notification ──────────────────────────────────────────────── */}
-      {toast.visible && (
-        <div
-          className={clsx(styles.toastBase, toast.type === 'success' ? styles.toastSuccess : styles.toastInfo)}
-          role="status"
-          aria-live="polite"
-        >
-          <span className={styles.toastMsg}>{toast.message}</span>
-          {toast.type === 'success' && (
-            <button onClick={() => navigate('/carrito')} className={styles.toastAction}>
-              Ver carrito
-            </button>
+          {hasScent && (
+            <section className={styles.details}>
+              <ScentProfile
+                topNotes={essence.topNotes}
+                heartNotes={essence.heartNotes}
+                baseNotes={essence.baseNotes}
+                intensity={essence.intensity}
+                durationHours={essence.durationHours}
+              />
+            </section>
           )}
+
+          <section className={styles.details} aria-label="Información de la esencia">
+            {essence.description && (
+              <details className={styles.accordion} open>
+                <summary>Descripción</summary>
+                <p className={styles.accordionBody}>{essence.description}</p>
+              </details>
+            )}
+            <details className={styles.accordion}>
+              <summary>Entrega y pagos</summary>
+              <p className={styles.accordionBody}>Domicilio en Armenia por $5.000. Envío gratis cuando el pedido incluye un producto elegible. También puedes recoger en tienda. Pagos web con Nequi o Bre-B.</p>
+            </details>
+            <details className={styles.accordion}>
+              <summary>¿Cómo elegir mi aroma?</summary>
+              <p className={styles.accordionBody}>Te asesoramos por WhatsApp según la familia olfativa, la ocasión y la intensidad que buscas.</p>
+            </details>
+          </section>
+
+          {related.length > 0 && (
+            <section className={styles.related} aria-labelledby="related-essences-title">
+              <div className={styles.relatedHeader}>
+                <h2 id="related-essences-title" className={styles.relatedTitle}>De la misma familia</h2>
+                <Link to="/catalogo?tipo=essence" className={styles.secondary} style={{ margin: 0, width: 'auto', padding: '0 .8rem', minHeight: '2.2rem' }}>Ver más</Link>
+              </div>
+              <div className={styles.relatedGrid}>
+                {related.map((entry) => <CatalogCard key={entry.id} item={entry} />)}
+              </div>
+            </section>
+          )}
+        </main>
+      )}
+
+      {essence && (
+        <div className={styles.stickyBar}>
+          <div className={styles.stickyInner}>
+            <span className={styles.stickyPrice}>{formatCOP(price)}</span>
+            <button type="button" className={styles.stickyButton} onClick={handleAdd} disabled={!canAdd}>
+              {outOfStock ? 'Agotado' : 'Agregar'}
+            </button>
+          </div>
         </div>
       )}
 
+      <StoreFooter />
+      <FloatingWhatsApp />
       <BottomTabBar />
     </div>
   );
