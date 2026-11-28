@@ -6,9 +6,10 @@ import AdminEmptyState from '../components/admin/AdminEmptyState';
 import { AppBar } from '../components/layout/AppBar';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
 import { Seo } from '../components/seo/Seo';
-import { EssenceCard } from '../components/catalog/EssenceCard';
-import ProductCard from '../components/catalog/ProductCard';
+import { CatalogCard } from '../components/catalog/CatalogCard';
 import type { Product, Essence } from '../types';
+import type { CatalogEntry } from '../types/catalog';
+import { getEssencePrice } from '../utils/priceCalculator';
 import '../css/FavoritesPage.css';
 
 export default function FavoritesPage() {
@@ -70,15 +71,42 @@ export default function FavoritesPage() {
 
         {!isLoading && !isError && totalItems > 0 && (
           <div className="fav-grid">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-            {essences.map((essence) => (
-              <EssenceCard
-                key={essence.id}
-                essence={essence}
-                onPress={() => navigate(`/esencia/${essence.id}`)}
-              />
+            {[
+              ...products.map((product): CatalogEntry => ({
+                id: product.id,
+                kind: 'PRODUCT',
+                name: product.name,
+                productType: product.productType,
+                gender: product.gender,
+                price: product.price,
+                stock: product.stockUnits,
+                freeShipping: Boolean(product.freeShipping),
+                photoUrl: product.photoUrl,
+                brand: product.brand ?? null,
+                family: product.olfactiveFamily?.name ?? null,
+                familyTags: product.olfactiveFamily ? [product.olfactiveFamily.name] : [],
+                createdAt: product.createdAt,
+              })),
+              ...essences.map((essence): CatalogEntry => ({
+                id: essence.id,
+                kind: 'ESSENCE',
+                name: essence.name,
+                productType: 'ESSENCE',
+                gender: essence.gender ?? 'UNISEX',
+                price: getEssencePrice(1, false),
+                stock: essence.currentStockMl ?? 0,
+                freeShipping: Boolean(essence.freeShipping),
+                photoUrl: essence.photoUrl,
+                brand: essence.house?.name ?? essence.inspirationBrand ?? null,
+                family: essence.olfactiveFamily?.name ?? null,
+                familyTags: [
+                  essence.olfactiveFamily?.name,
+                  ...(essence.olfactiveTags ?? []).map((tag) => tag.name),
+                ].filter((name): name is string => Boolean(name)),
+                createdAt: (essence as Essence & { createdAt?: string }).createdAt,
+              })),
+            ].map((entry) => (
+              <CatalogCard key={`${entry.kind}-${entry.id}`} item={entry} />
             ))}
           </div>
         )}

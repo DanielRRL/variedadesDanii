@@ -1,82 +1,63 @@
-/**
- * CatalogPage — Dual-mode product catalog.
- *
- * Modes:
- *  - Discovery (no search, no URL filter): horizontal rails by category + essences.
- *  - Results  (search active or ?tipo= in URL): filtered grid.
- *
- * URL query params: ?tipo=lotion|cream|shampoo|makeup|splash|accessory|essence
- *                   ?genero=mujer|hombre|unisex
- */
-
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, X, ArrowLeft, ShoppingBag, Star, Crown, Trophy, LayoutGrid, Flower, Droplets, Container, Sparkles, Palette, Wind, Gem, Users, User, Venus } from 'lucide-react';
-import { clsx } from 'clsx';
-import '../css/CatalogPage.css';
-import '../css/ProductRail.css';
-import '../css/DiscoverySection.css';
-import { getProducts, getEssences, getCurrentChallenge } from '../services/api';
+import { ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
+import { getProducts, getEssences } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
-import { useAuthStore } from '../stores/authStore';
 import { useCartStore } from '../stores/cartStore';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
-import ProductCard from '../components/catalog/ProductCard';
-import { EssenceCard } from '../components/catalog/EssenceCard';
-import { CategoryGrid } from '../components/home/sections/CategoryGrid';
-import { HorizontalCarousel, ProductRail, SkeletonRail } from '../components/product-rail';
-import { EssenceRailCard } from '../components/product-rail/EssenceRailCard';
-import { useDailyShuffled } from '../hooks/useSeededShuffle';
+import { StoreFooter } from '../components/layout/StoreFooter';
+import { FloatingWhatsApp } from '../components/layout/FloatingWhatsApp';
+import { HomeTrustBar } from '../components/home/HomeTrustBar';
+import { HomeHeader } from '../components/home/HomeHeader';
+import { CatalogCard } from '../components/catalog/CatalogCard';
 import { Seo } from '../components/seo/Seo';
-import { useScrollReveal } from '../hooks/useScrollReveal';
-import type { Product, Essence } from '../types';
+import type { Essence, Product } from '../types';
+import type { CatalogEntry } from '../types/catalog';
+import { getEssencePrice } from '../utils/priceCalculator';
+import styles from './CatalogPage.module.css';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 24;
 
-const TYPE_META: Record<string, { title: string; route: string; subtitle?: string }> = {
-  LOTION_MUJER:  { title: 'Lociones Mujer',  route: '/catalogo?tipo=lotion&genero=mujer', subtitle: 'Fragancias femeninas' },
-  LOTION_HOMBRE: { title: 'Lociones Hombre', route: '/catalogo?tipo=lotion&genero=hombre', subtitle: 'Fragancias masculinas' },
-  CREAM:     { title: 'Cremas',      route: '/catalogo?tipo=cream' },
-  SHAMPOO:   { title: 'Cabello',     route: '/catalogo?tipo=shampoo' },
-  MAKEUP:    { title: 'Maquillaje',  route: '/catalogo?tipo=makeup' },
-  SPLASH:    { title: 'Splash',      route: '/catalogo?tipo=splash' },
-  ACCESSORY: { title: 'Accesorios',  route: '/catalogo?tipo=accessory' },
-  NEW:       { title: 'Nuevos Ingresos', route: '/catalogo', subtitle: 'Lo más reciente' },
+const TYPE_LABELS: Record<string, string> = {
+  LOTION: 'Lociones',
+  CREAM: 'Cremas',
+  SHAMPOO: 'Shampoo',
+  MAKEUP: 'Maquillaje',
+  SPLASH: 'Splash',
+  ACCESSORY: 'Accesorios',
+  ESSENCE: 'Esencias',
 };
 
-const CATEGORY_ORDER = ['LOTION_MUJER', 'LOTION_HOMBRE', 'CREAM', 'SHAMPOO', 'MAKEUP', 'SPLASH', 'ACCESSORY'];
-
-const URL_TYPE_MAP: Record<string, string> = {
-  lotion: 'LOTION', cream: 'CREAM', shampoo: 'SHAMPOO',
-  makeup: 'MAKEUP', splash: 'SPLASH', accessory: 'ACCESSORY', essence: 'ESSENCE',
+const GENDER_LABELS: Record<string, string> = {
+  MUJER: 'Mujer',
+  HOMBRE: 'Hombre',
+  UNISEX: 'Unisex',
 };
 
-type ChipIcon = typeof LayoutGrid;
-
-const TYPE_CHIPS: { value: string; label: string; icon: ChipIcon }[] = [
-  { value: 'ALL', label: 'Todos', icon: LayoutGrid },
-  { value: 'ESSENCE', label: 'Esencias', icon: Flower },
-  { value: 'LOTION', label: 'Lociones', icon: Droplets },
-  { value: 'CREAM', label: 'Cremas', icon: Container },
-  { value: 'SHAMPOO', label: 'Shampoo', icon: Sparkles },
-  { value: 'MAKEUP', label: 'Maquillaje', icon: Palette },
-  { value: 'SPLASH', label: 'Splash', icon: Wind },
-  { value: 'ACCESSORY', label: 'Accesorios', icon: Gem },
+const PRICE_OPTIONS = [
+  { value: '0-20000', label: 'Menos de $20.000' },
+  { value: '20000-30000', label: '$20.000 – $30.000' },
+  { value: '30000-50000', label: '$30.000 – $50.000' },
+  { value: '50000-999999', label: 'Más de $50.000' },
 ];
 
-const GENDER_CHIPS: { value: string; label: string; icon: ChipIcon }[] = [
-  { value: 'ALL', label: 'Todos', icon: Users },
-  { value: 'MUJER', label: 'Mujer', icon: Venus },
-  { value: 'HOMBRE', label: 'Hombre', icon: User },
-  { value: 'UNISEX', label: 'Unisex', icon: Users },
+const SORT_OPTIONS = [
+  { value: 'relevancia', label: 'Relevancia' },
+  { value: 'nuevos', label: 'Novedades' },
+  { value: 'precio-asc', label: 'Precio: menor a mayor' },
+  { value: 'precio-desc', label: 'Precio: mayor a menor' },
+  { value: 'nombre', label: 'Nombre A–Z' },
 ];
 
 function parseProducts(data: unknown): Product[] {
   if (Array.isArray(data)) return data;
   if (data && typeof data === 'object' && 'data' in data) {
     const inner = (data as Record<string, unknown>).data;
-    if (Array.isArray(inner)) return inner;
+    if (Array.isArray(inner)) return inner as Product[];
+    if (inner && typeof inner === 'object' && Array.isArray((inner as Record<string, unknown>).products)) {
+      return (inner as Record<string, unknown>).products as Product[];
+    }
   }
   return [];
 }
@@ -84,543 +65,437 @@ function parseProducts(data: unknown): Product[] {
 function parseEssences(data: unknown): Essence[] {
   if (Array.isArray(data)) return data;
   if (data && typeof data === 'object') {
-    const d = data as Record<string, unknown>;
-    if (Array.isArray(d.essences)) return d.essences as Essence[];
-    if (d.data && typeof d.data === 'object' && Array.isArray((d.data as Record<string, unknown>).essences)) {
-      return (d.data as Record<string, unknown>).essences as Essence[];
+    const record = data as Record<string, unknown>;
+    if (Array.isArray(record.essences)) return record.essences as Essence[];
+    if (record.data && typeof record.data === 'object') {
+      const inner = record.data as Record<string, unknown>;
+      if (Array.isArray(inner.essences)) return inner.essences as Essence[];
+      if (Array.isArray(inner)) return inner as Essence[];
     }
+    if (Array.isArray(record.data)) return record.data as Essence[];
   }
   return [];
 }
 
-function sortProducts(list: Product[], orderBy: 'name' | 'price_asc' | 'price_desc'): Product[] {
-  const inStock = list.filter((p) => p.stockUnits > 0);
-  const outStock = list.filter((p) => p.stockUnits <= 0);
-  const sorter =
-    orderBy === 'price_asc'  ? (a: Product, b: Product) => a.price - b.price :
-    orderBy === 'price_desc' ? (a: Product, b: Product) => b.price - a.price :
-    (a: Product, b: Product) => a.name.localeCompare(b.name, 'es');
-  return [...inStock.sort(sorter), ...outStock.sort(sorter)];
+function paramValues(params: URLSearchParams, key: string): string[] {
+  return (params.get(key) ?? '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isInPriceRange(price: number, ranges: string[]): boolean {
+  if (ranges.length === 0) return true;
+  return ranges.some((range) => {
+    const [min, max] = range.split('-').map(Number);
+    return Number.isFinite(min) && Number.isFinite(max) && price >= min && price < max;
+  });
+}
+
+function FilterGroup({
+  title,
+  options,
+  selected,
+  onToggle,
+  defaultOpen = false,
+}: {
+  title: string;
+  options: Array<{ value: string; label: string; count: number }>;
+  selected: string[];
+  onToggle: (value: string) => void;
+  defaultOpen?: boolean;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <details className={styles.filterGroup} open={defaultOpen}>
+      <summary>{title}</summary>
+      <div className={styles.filterOptions}>
+        {options.map((option) => (
+          <label key={option.value} className={styles.check}>
+            <input
+              type="checkbox"
+              checked={selected.includes(option.value)}
+              onChange={() => onToggle(option.value)}
+            />
+            <span>{option.label}</span>
+            <span className={styles.optionCount}>{option.count}</span>
+          </label>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 export default function CatalogPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const user = useAuthStore((s) => s.user);
-  const cartItems = useCartStore((s) => s.items);
-  const cartCount = cartItems.length;
-  const addRef = useScrollReveal();
-  const level = user?.loyaltyAccount?.level;
-  const initials = user?.name
-    ? user.name.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
-    : '?';
-
-  const urlTipo = searchParams.get('tipo');
-  const urlGenero = searchParams.get('genero');
-  const urlFamilia = searchParams.get('familia');
-  const urlQuery = searchParams.get('q') ?? '';
-
-  const [searchTerm, setSearchTerm] = useState(urlQuery);
-  const [debouncedSearch, setDebouncedSearch] = useState(urlQuery);
+  const cartItems = useCartStore((state) => state.items);
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') ?? '');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [selectedType, setSelectedType] = useState('ALL');
-  const [selectedGender, setSelectedGender] = useState('ALL');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const isSearching = debouncedSearch.length > 0;
-  const hasUrlFilter = urlTipo !== null || urlFamilia !== null || urlQuery.length > 0;
-  const hasChipFilter = selectedType !== 'ALL' || selectedGender !== 'ALL';
-  const urlFilterType = urlTipo ? (URL_TYPE_MAP[urlTipo] ?? null) : null;
-  const effectiveType = urlFamilia ? 'ESSENCE' : (urlFilterType ?? (selectedType !== 'ALL' ? selectedType : null));
-  const effectiveGender = urlGenero ? urlGenero.toUpperCase() : (selectedGender !== 'ALL' ? selectedGender : null);
-  const isGridMode = isSearching || hasUrlFilter || hasChipFilter;
+  const selectedTypes = paramValues(searchParams, 'tipo');
+  const selectedGenders = paramValues(searchParams, 'genero');
+  const selectedBrands = paramValues(searchParams, 'marca');
+  const selectedFamilies = paramValues(searchParams, 'familia');
+  const selectedPrices = paramValues(searchParams, 'precio');
+  const freeShippingOnly = searchParams.get('envio') === 'gratis';
+  const availableOnly = searchParams.get('disponible') === '1';
+  const sort = searchParams.get('orden') ?? 'relevancia';
+  const queryFromUrl = searchParams.get('q') ?? '';
 
-  const activeFilterLabel = (() => {
-    if (urlFamilia) return urlFamilia;
-    if (effectiveType === 'ESSENCE') return 'Esencias';
-    if (effectiveType && TYPE_META[effectiveType]) return TYPE_META[effectiveType].title;
-    if (effectiveGender) {
-      const chip = GENDER_CHIPS.find((c) => c.value === effectiveGender);
-      return chip?.label ?? effectiveGender;
-    }
-    return null;
-  })();
-
-  const clearFilters = () => {
-    setSearchTerm('');
-    setDebouncedSearch('');
-    setSelectedType('ALL');
-    setSelectedGender('ALL');
-    setSearchParams({}, { replace: true });
-    setVisibleCount(PAGE_SIZE);
-  };
-
-  const [placeholderText, setPlaceholderText] = useState('Buscar fragancias...');
-  const [isFocused, setIsFocused] = useState(false);
-
-  useEffect(() => {
-    if (searchTerm) return;
-    const texts = ['Buscar fragancias...', '¿Chanel o Dior?', 'Encuentra tu esencia ideal...', 'Lociones, cremas y más...'];
-    let i = 0;
-    const id = setInterval(() => { i = (i + 1) % texts.length; setPlaceholderText(texts[i]); }, 3000);
-    return () => clearInterval(id);
-  }, [searchTerm]);
-
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(() => {
-      setDebouncedSearch(value);
-      setVisibleCount(PAGE_SIZE);
-      if (value && urlTipo) setSearchParams({}, { replace: true });
-    }, 500);
-  };
-  useEffect(() => () => clearTimeout(searchTimerRef.current), []);
-
-  // ── Data ──────────────────────────────────────────────────────────────────
-  const { data: productsRes, isLoading, isError, refetch } = useQuery({
+  const { data: productsData, isLoading: productsLoading, isError: productsError } = useQuery({
     queryKey: queryKeys.products,
     queryFn: getProducts,
     staleTime: 2 * 60 * 1000,
   });
-
-  const allProducts: Product[] = useMemo(() => {
-    return parseProducts(productsRes?.data ?? productsRes).filter((p) => p.active);
-  }, [productsRes]);
-
-  const { data: essencesRes, isLoading: essLoading, isError: essError, refetch: retryEssences } = useQuery({
+  const { data: essencesData, isLoading: essencesLoading, isError: essencesError } = useQuery({
     queryKey: queryKeys.essences,
     queryFn: () => getEssences({ limit: 200 }),
     staleTime: 2 * 60 * 1000,
   });
 
-  const allEssences: Essence[] = useMemo(() => {
-    const raw = parseEssences(essencesRes?.data ?? essencesRes);
-    return raw.filter((e) => e.active !== false && (e as unknown as Record<string, unknown>).isActive !== false);
-  }, [essencesRes]);
-
-  const { data: challengeRes } = useQuery({
-    queryKey: queryKeys.challenge,
-    queryFn: getCurrentChallenge,
-    staleTime: 5 * 60 * 1000,
-    enabled: isAuthenticated,
-  });
-
-  const challenge = useMemo(() => {
-    const body = challengeRes?.data;
-    if (body?.challenge) {
-      return { ...body.challenge, myProgress: body.progress ?? undefined };
-    }
-    if (body && typeof body === 'object' && 'id' in body) return body;
-    return null;
-  }, [challengeRes]);
-
-  // ── Computed: grouped for rails ──────────────────────────────────────────
-  const productsByType = useMemo(() => {
-    const map: Record<string, Product[]> = {};
-    for (const type of CATEGORY_ORDER) map[type] = [];
-    for (const p of allProducts) {
-      if (p.productType === 'LOTION') {
-        if (p.gender === 'HOMBRE') {
-          map['LOTION_HOMBRE'].push(p);
-        } else if (p.gender === 'MUJER') {
-          map['LOTION_MUJER'].push(p);
-        } else {
-          // Unisex se muestra en ambas categorías para no ocultarlo.
-          map['LOTION_MUJER'].push(p);
-          map['LOTION_HOMBRE'].push(p);
-        }
-      } else if (map[p.productType]) {
-        map[p.productType].push(p);
-      }
-    }
-    return map;
-  }, [allProducts]);
-
-  const newArrivals = useMemo(
-    () => allProducts.filter((p) => p.stockUnits > 0).slice(0, 10),
-    [allProducts],
+  const products = useMemo(
+    () => parseProducts(productsData?.data ?? productsData).filter((product) => product.active),
+    [productsData],
+  );
+  const essences = useMemo(
+    () => parseEssences(essencesData?.data ?? essencesData).filter((essence) => essence.active !== false),
+    [essencesData],
   );
 
-  // ── Computed: filtered for grid ──────────────────────────────────────────
-  const filteredProducts = useMemo(() => {
-    let list = allProducts;
+  const entries = useMemo<CatalogEntry[]>(() => {
+    const productEntries = products.map((product) => ({
+      id: product.id,
+      kind: 'PRODUCT' as const,
+      name: product.name,
+      productType: product.productType,
+      gender: product.gender,
+      price: product.price,
+      stock: product.stockUnits,
+      freeShipping: Boolean(product.freeShipping),
+      photoUrl: product.photoUrl,
+      brand: product.brand ?? null,
+      family: product.olfactiveFamily?.name ?? null,
+      familyTags: product.olfactiveFamily ? [product.olfactiveFamily.name] : [],
+      createdAt: product.createdAt,
+    }));
+    const essenceEntries = essences.map((essence) => ({
+      id: essence.id,
+      kind: 'ESSENCE' as const,
+      name: essence.name,
+      productType: 'ESSENCE',
+      gender: essence.gender ?? 'UNISEX',
+      price: getEssencePrice(1, false),
+      stock: essence.currentStockMl ?? 0,
+      freeShipping: Boolean(essence.freeShipping),
+      photoUrl: essence.photoUrl,
+      brand: essence.house?.name ?? essence.inspirationBrand ?? null,
+      family: essence.olfactiveFamily?.name ?? null,
+      familyTags: [
+        essence.olfactiveFamily?.name,
+        ...(essence.olfactiveTags ?? []).map((tag) => tag.name),
+      ].filter((name): name is string => Boolean(name)),
+      createdAt: (essence as Essence & { createdAt?: string }).createdAt,
+    }));
+    return [...productEntries, ...essenceEntries];
+  }, [products, essences]);
 
-    if (effectiveType && effectiveType !== 'ESSENCE') {
-      list = list.filter((p) => p.productType === effectiveType);
-    }
-    if (effectiveGender) {
-      list = list.filter((p) => p.gender === effectiveGender);
-    }
-    if (debouncedSearch) {
-      const q = debouncedSearch.toLowerCase();
-      list = list.filter((p) => p.name.toLowerCase().includes(q) || (p.description?.toLowerCase().includes(q)));
-    }
+  const typeOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of entries) counts.set(entry.productType, (counts.get(entry.productType) ?? 0) + 1);
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value: value.toLowerCase(), label: TYPE_LABELS[value] ?? value, count }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [entries]);
 
-    return sortProducts(list, 'name');
-  }, [allProducts, effectiveType, effectiveGender, debouncedSearch]);
+  const genderOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of entries) counts.set(entry.gender, (counts.get(entry.gender) ?? 0) + 1);
+    return Object.entries(GENDER_LABELS).map(([value, label]) => ({
+      value: value.toLowerCase(),
+      label,
+      count: counts.get(value) ?? 0,
+    })).filter((option) => option.count > 0);
+  }, [entries]);
 
-  const filteredEssences = useMemo(() => {
-    let list = allEssences;
-
-    if (effectiveGender) {
-      list = list.filter((e) => e.gender === effectiveGender);
+  const brandOptions = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const entry of entries) {
+      if (!entry.brand) continue;
+      const value = entry.brand.toLowerCase();
+      const current = counts.get(value);
+      counts.set(value, { label: current?.label ?? entry.brand, count: (current?.count ?? 0) + 1 });
     }
-    if (urlFamilia) {
-      const family = urlFamilia.toLowerCase();
-      list = list.filter((e) =>
-        e.olfactiveFamily?.name?.toLowerCase() === family ||
-        e.olfactiveTags?.some((tag) => tag.name.toLowerCase() === family),
-      );
-    }
-    if (debouncedSearch) {
-      const q = debouncedSearch.toLowerCase();
-      list = list.filter((e) =>
-        e.name.toLowerCase().includes(q) ||
-        (e.inspirationBrand?.toLowerCase().includes(q)) ||
-        (e.olfactiveFamily?.name?.toLowerCase().includes(q)) ||
-        (e.house?.name?.toLowerCase().includes(q)),
-      );
-    }
-    return list;
-  }, [allEssences, effectiveGender, urlFamilia, debouncedSearch]);
+    return [...counts.entries()]
+      .map(([value, data]) => ({ value, ...data }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [entries]);
 
-  const visibleProducts = filteredProducts.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredProducts.length;
-  const remaining = filteredProducts.length - visibleCount;
-  const resultCount = effectiveType === 'ESSENCE'
-    ? filteredEssences.length
-    : effectiveType
-      ? filteredProducts.length
-      : filteredProducts.length + filteredEssences.length;
+  const familyOptions = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const entry of entries) {
+      const families = new Set(entry.familyTags ?? (entry.family ? [entry.family] : []));
+      for (const family of families) {
+        const value = family.toLowerCase();
+        const current = counts.get(value);
+        counts.set(value, { label: current?.label ?? family, count: (current?.count ?? 0) + 1 });
+      }
+    }
+    return [...counts.entries()]
+      .map(([value, data]) => ({ value, ...data }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [entries]);
 
-  const inStockCount = useMemo(() => visibleProducts.filter((p) => p.stockUnits > 0).length, [visibleProducts]);
+  const priceOptions = PRICE_OPTIONS.map((option) => ({
+    ...option,
+    count: entries.filter((entry) => isInPriceRange(entry.price, [option.value])).length,
+  })).filter((option) => option.count > 0);
+
+  const updateParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: true });
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const toggleMulti = (key: string, value: string) => {
+    const current = paramValues(searchParams, key);
+    const next = current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value];
+    updateParam(key, next.length ? next.join(',') : null);
+  };
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setSearchParams({}, { replace: true });
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const filtered = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+    const result = entries.filter((entry) => {
+      const type = entry.kind === 'ESSENCE' ? 'essence' : entry.productType.toLowerCase();
+      if (selectedTypes.length > 0 && !selectedTypes.includes(type)) return false;
+      if (selectedGenders.length > 0 && !selectedGenders.includes(entry.gender.toLowerCase())) return false;
+      if (selectedBrands.length > 0 && !selectedBrands.includes((entry.brand ?? '').toLowerCase())) return false;
+      if (selectedFamilies.length > 0) {
+        const familyValues = (entry.familyTags ?? (entry.family ? [entry.family] : [])).map((family) => family.toLowerCase());
+        if (!familyValues.some((family) => selectedFamilies.includes(family))) return false;
+      }
+      if (!isInPriceRange(entry.price, selectedPrices)) return false;
+      if (freeShippingOnly && !entry.freeShipping) return false;
+      if (availableOnly && entry.stock <= 0) return false;
+      if (search) {
+        const haystack = [entry.name, entry.brand, entry.family, TYPE_LABELS[entry.productType]]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+
+    return [...result].sort((a, b) => {
+      if (sort === 'precio-asc') return a.price - b.price;
+      if (sort === 'precio-desc') return b.price - a.price;
+      if (sort === 'nombre') return a.name.localeCompare(b.name, 'es');
+      if (sort === 'nuevos') return Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? '');
+      return Number(b.freeShipping) - Number(a.freeShipping) || a.name.localeCompare(b.name, 'es');
+    });
+  }, [entries, selectedTypes, selectedGenders, selectedBrands, selectedFamilies, selectedPrices, freeShippingOnly, availableOnly, searchTerm, sort]);
+
+  const visible = filtered.slice(0, visibleCount);
+  const hasMore = visibleCount < filtered.length;
+  const loading = productsLoading || essencesLoading;
+  const error = productsError || essencesError;
+
+  const activeChips: Array<{ label: string; onRemove: () => void }> = [
+    ...selectedTypes.map((value) => ({
+      label: TYPE_LABELS[value.toUpperCase()] ?? value,
+      onRemove: () => toggleMulti('tipo', value),
+    })),
+    ...selectedGenders.map((value) => ({
+      label: GENDER_LABELS[value.toUpperCase()] ?? value,
+      onRemove: () => toggleMulti('genero', value),
+    })),
+    ...selectedBrands.map((value) => ({
+      label: brandOptions.find((option) => option.value === value)?.label ?? value,
+      onRemove: () => toggleMulti('marca', value),
+    })),
+    ...selectedFamilies.map((value) => ({
+      label: familyOptions.find((option) => option.value === value)?.label ?? value,
+      onRemove: () => toggleMulti('familia', value),
+    })),
+    ...selectedPrices.map((value) => ({
+      label: PRICE_OPTIONS.find((option) => option.value === value)?.label ?? value,
+      onRemove: () => toggleMulti('precio', value),
+    })),
+    ...(freeShippingOnly ? [{ label: 'Envío gratis', onRemove: () => updateParam('envio', null) }] : []),
+    ...(availableOnly ? [{ label: 'Disponibles', onRemove: () => updateParam('disponible', null) }] : []),
+    ...(queryFromUrl || searchTerm ? [{
+      label: `“${searchTerm || queryFromUrl}”`,
+      onRemove: () => {
+        setSearchTerm('');
+        updateParam('q', null);
+      },
+    }] : []),
+  ];
+
+  const submitSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    updateParam('q', searchTerm.trim() || null);
+  };
+
+  const filterContent = (
+    <>
+      <FilterGroup title="Tipo" options={typeOptions} selected={selectedTypes} onToggle={(value) => toggleMulti('tipo', value)} defaultOpen />
+      <FilterGroup title="Género" options={genderOptions} selected={selectedGenders} onToggle={(value) => toggleMulti('genero', value)} defaultOpen />
+      {brandOptions.length > 0 && (
+        <FilterGroup title="Marca / laboratorio" options={brandOptions} selected={selectedBrands} onToggle={(value) => toggleMulti('marca', value)} />
+      )}
+      <FilterGroup title="Familia olfativa" options={familyOptions} selected={selectedFamilies} onToggle={(value) => toggleMulti('familia', value)} />
+      <FilterGroup title="Precio" options={priceOptions} selected={selectedPrices} onToggle={(value) => toggleMulti('precio', value)} />
+      <details className={styles.filterGroup}>
+        <summary>Disponibilidad</summary>
+        <div className={styles.filterOptions}>
+          <label className={styles.check}>
+            <input type="checkbox" checked={availableOnly} onChange={() => updateParam('disponible', availableOnly ? null : '1')} />
+            <span>Solo disponibles</span>
+          </label>
+          <label className={styles.check}>
+            <input type="checkbox" checked={freeShippingOnly} onChange={() => updateParam('envio', freeShippingOnly ? null : 'gratis')} />
+            <span>Envío gratis en Armenia</span>
+          </label>
+        </div>
+      </details>
+      <button type="button" className={styles.clear} onClick={clearFilters}>Limpiar filtros</button>
+    </>
+  );
 
   return (
-    <div className="catalog-page" style={{ background: '#FAFAFA', paddingBottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}>
+    <div className={styles.page}>
       <Seo
-        title={
-          activeFilterLabel
-            ? `${activeFilterLabel} | Catálogo Variedades DANII`
-            : 'Catálogo de perfumes, lociones y esencias | Variedades DANII'
-        }
-        description="Explora esencias inspiradas en las mejores marcas, lociones, cremas, maquillaje y accesorios. Precios al granel en Armenia, Quindío."
-        path={location.pathname + location.search}
+        title="Catálogo de perfumes, lociones y esencias | Variedades DANII"
+        description="Explora lociones, esencias, cremas, shampoo, maquillaje, splash y accesorios en Armenia, Quindío."
+        path="/catalogo"
       />
-      <h1 className="sr-only">
-        Catálogo de perfumes, lociones, esencias y productos de belleza
-      </h1>
-      {/* ── Background blobs ──────────────────────────────────────────────── */}
-      <div className="catalog-bg-decor" aria-hidden="true">
-        <div className="catalog-blob catalog-blob--1" />
-        <div className="catalog-blob catalog-blob--2" />
-        <div className="catalog-blob catalog-blob--3" />
-      </div>
+      <HomeTrustBar />
+      <HomeHeader cartCount={cartItems.length} />
+      <main className={styles.main}>
+        <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
+          <Link to="/">Inicio</Link>
+          <ChevronRight size={12} />
+          <span>Catálogo</span>
+        </nav>
 
-      {/* ── Topbar ────────────────────────────────────────────────────────── */}
-      <header className="catalog-topbar">
-        <button onClick={() => navigate(-1)} className="catalog-topbar__back-btn" aria-label="Volver">
-          <ArrowLeft size={20} strokeWidth={2} className="text-text-primary" />
-        </button>
-        <div className="catalog-topbar__section-title"><span>CATÁLOGO</span></div>
-        <div className="catalog-topbar__actions">
-          <button onClick={() => navigate('/carrito')} className="catalog-topbar__cart-btn" aria-label={`Carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}>
-            <ShoppingBag size={20} className="text-text-primary" strokeWidth={1.8} />
-            {cartCount > 0 && <span className="catalog-topbar__cart-badge" key={cartCount}>{cartCount > 9 ? '9+' : cartCount}</span>}
+        <header className={styles.header}>
+          <div>
+            <p className={styles.eyebrow}>Selección completa</p>
+            <h1 className={styles.title}>Catálogo</h1>
+            <p className={styles.subtitle}>Encuentra tu aroma entre nuestras líneas y laboratorios.</p>
+          </div>
+          <button type="button" className={styles.mobileFilterBtn} onClick={() => setDrawerOpen(true)}>
+            <SlidersHorizontal size={14} /> Filtros
           </button>
-          {user ? (
-            <button onClick={() => navigate('/perfil')} className="catalog-topbar__avatar" aria-label="Perfil">
-              <span className={clsx('catalog-topbar__avatar-initials', level === 'VIP' || level === 'ELITE' ? 'text-brand-gold' : 'text-brand-pink')}>{initials}</span>
-              {(level === 'VIP' || level === 'ELITE') && <span className="catalog-topbar__loyalty-badge"><Crown size={9} className="text-surface" strokeWidth={2.5} /></span>}
-              {level === 'PREFERRED' && <span className="catalog-topbar__loyalty-badge"><Star size={9} className="text-surface" strokeWidth={2.5} /></span>}
-            </button>
-          ) : (
-            <button onClick={() => navigate('/perfil')} className="catalog-topbar__avatar" aria-label="Iniciar sesión">
-              <span className="catalog-topbar__avatar-initials text-muted">?</span>
+        </header>
+
+        <form className={styles.searchWrap} onSubmit={submitSearch} role="search">
+          <Search size={18} style={{ color: '#a07835', flex: 'none' }} />
+          <input
+            className={styles.search}
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Busca por nombre, marca o familia…"
+            aria-label="Buscar en el catálogo"
+            type="search"
+          />
+          {searchTerm && (
+            <button type="button" className={styles.clearSearch} onClick={() => { setSearchTerm(''); updateParam('q', null); }} aria-label="Limpiar búsqueda">
+              <X size={15} />
             </button>
           )}
+        </form>
+
+        <div className={styles.activeChips}>
+          {activeChips.map((chip) => (
+            <button key={chip.label} type="button" className={styles.activeChip} onClick={chip.onRemove}>
+              {chip.label} <X size={11} />
+            </button>
+          ))}
         </div>
-      </header>
 
-      {/* ── Search bar (sticky) ───────────────────────────────────────────── */}
-      <div className="catalog-search-bar-wrapper sticky z-20">
-        <div className={clsx('catalog-search__wrapper', isFocused && 'catalog-search__wrapper--focused')} role="search">
-          <span className="pl-4 flex items-center pointer-events-none"><Search size={16} className="catalog-search__icon" strokeWidth={2.2} /></span>
-          <input
-            type="search" value={searchTerm}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            onFocus={() => setIsFocused(true)} onBlur={() => setIsFocused(false)}
-            placeholder={placeholderText}
-            className="catalog-search__input" aria-label="Buscar productos"
-          />
-          {!searchTerm && !isFocused && <kbd className="catalog-search__kbd"><span className="catalog-search__kbd-key catalog-search__kbd-key--desktop">Ctrl</span><span className="catalog-search__kbd-key">K</span></kbd>}
-          {searchTerm && <button onClick={() => { setSearchTerm(''); setDebouncedSearch(''); }} className="catalog-search__clear" aria-label="Limpiar búsqueda"><X size={14} strokeWidth={2} /></button>}
-        </div>
-      </div>
+        <div className={styles.layout}>
+          <aside className={styles.sidebar} aria-label="Filtros del catálogo">
+            {filterContent}
+          </aside>
 
-      {/* ── Filter chips ───────────────────────────────────────────────── */}
-      <div className="catalog-filters-bar px-4">
-        <div className="catalog-filters-scroll">
-          <div className="catalog-filters-wrapper" role="listbox" aria-label="Filtrar por tipo de producto">
-            {TYPE_CHIPS.map((chip) => {
-              const Icon = chip.icon;
-              return (
-                <button
-                  key={chip.value}
-                  onClick={() => { setSelectedType(chip.value); setVisibleCount(PAGE_SIZE); if (urlTipo && chip.value === 'ALL') setSearchParams({}, { replace: true }); }}
-                  className={clsx('catalog-chip', (effectiveType === chip.value || (chip.value === 'ALL' && !effectiveType)) && 'catalog-chip--active')}
-                  role="option"
-                  aria-selected={effectiveType === chip.value}
-                >
-                  <Icon size={14} strokeWidth={1.8} />
-                  {chip.label}
-                </button>
-              );
-            })}
-
-            <span className="catalog-chip__separator" aria-hidden="true" />
-            {GENDER_CHIPS.filter((c) => c.value !== 'ALL').map((chip) => {
-              const Icon = chip.icon;
-              return (
-                <button
-                  key={chip.value}
-                  onClick={() => { setSelectedGender(chip.value); setVisibleCount(PAGE_SIZE); }}
-                  className={clsx('catalog-chip', effectiveGender === chip.value && 'catalog-chip--active')}
-                  role="option"
-                  aria-selected={effectiveGender === chip.value}
-                >
-                  <Icon size={14} strokeWidth={1.8} />
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="catalog-content">
-        {/* ═══════════════════════════════════════════════════════════════════
-            MODE: GRID (search or URL filter active)
-            ═══════════════════════════════════════════════════════════════ */}
-        {isGridMode && (
-          <>
-            {/* Active filter badge */}
-            <div className="px-4 mb-4 flex items-center justify-between">
-              {activeFilterLabel && (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-brand-pink">{activeFilterLabel}</span>
-                  <span className="text-xs text-muted">{resultCount} resultados</span>
-                </div>
-              )}
-              <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-medium text-brand-blue hover:underline">
-                Volver al catálogo
-              </button>
+          <div>
+            <div className={styles.toolbar}>
+              <div className={styles.toolbarLeft}>
+                <span className={styles.count}>{filtered.length} productos</span>
+                {hasMore && <span className={styles.sortLabel}>Mostrando {visible.length}</span>}
+              </div>
+              <div className={styles.toolbarRight}>
+                <label htmlFor="catalog-sort" className={styles.sortLabel}>Ordenar</label>
+                <select id="catalog-sort" className={styles.sort} value={sort} onChange={(event) => updateParam('orden', event.target.value === 'relevancia' ? null : event.target.value)}>
+                  {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </div>
             </div>
 
-            {/* Essences grid */}
-            {(effectiveType === 'ESSENCE' || !effectiveType) && (
+            {error ? (
+              <div className={styles.empty}>
+                <h2 className={styles.emptyTitle}>No pudimos cargar el catálogo</h2>
+                <p>Revisa tu conexión e intenta de nuevo.</p>
+              </div>
+            ) : loading ? (
+              <div className={styles.grid}>
+                {Array.from({ length: 8 }).map((_, index) => <div key={index} className={styles.skeleton} />)}
+              </div>
+            ) : visible.length > 0 ? (
               <>
-                {essLoading && (
-                  <div className="catalog-grid">
-                    {Array.from({ length: 6 }).map((_, i) => <div key={i} className="catalog-skeleton" style={{ height: '17rem' }} />)}
-                  </div>
-                )}
-                {essError && (
-                  <div className="flex flex-col items-center gap-3 py-10 text-center catalog-error">
-                    <p className="text-sm text-muted">No pudimos cargar las esencias.</p>
-                    <button onClick={() => retryEssences()} className="catalog-retry-btn flex items-center gap-1.5"><RefreshCwIcon size={14} />Reintentar</button>
-                  </div>
-                )}
-                {!essLoading && !essError && filteredEssences.length > 0 && (
-                  <div className="catalog-grid">{filteredEssences.map((e) => <EssenceCard key={e.id} essence={e} onPress={() => navigate(`/esencia/${e.id}`)} />)}</div>
-                )}
-                {!essLoading && !essError && filteredEssences.length === 0 && urlFilterType === 'ESSENCE' && (
-                  <div className="catalog-empty py-10">
-                    <p className="text-sm text-muted">No hay esencias disponibles.</p>
-                    <button onClick={clearFilters} className="catalog-retry-btn mt-3">Volver al catálogo</button>
-                  </div>
-                )}
-              </>
-            )}
-
-            {/* Products grid */}
-            {effectiveType !== 'ESSENCE' && (
-              <>
-                {isLoading && (
-                  <div className="catalog-grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="catalog-skeleton" style={{ height: '13.5rem' }} />)}</div>
-                )}
-                {isError && (
-                  <div className="flex flex-col items-center gap-3 py-10 text-center catalog-error">
-                    <p className="text-sm text-muted">No pudimos cargar los productos.</p>
-                    <button onClick={() => refetch()} className="catalog-retry-btn flex items-center gap-1.5"><RefreshCwIcon size={14} />Reintentar</button>
-                  </div>
-                )}
-                {!isLoading && !isError && visibleProducts.length > 0 && (
-                  <div className="catalog-grid">
-                    {visibleProducts.map((product, idx) => (
-                      <div key={product.id}>
-                        {idx === inStockCount && inStockCount > 0 && inStockCount < visibleProducts.length && (
-                          <div className="catalog-stock-divider">Agotados</div>
-                        )}
-                        <ProductCard product={product} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {!isLoading && !isError && visibleProducts.length === 0 && (
-                  <div className="catalog-empty py-10">
-                    <p className="text-sm text-muted">No encontramos productos con esos filtros.</p>
-                    <button onClick={clearFilters} className="catalog-retry-btn mt-3">Volver al catálogo</button>
-                  </div>
-                )}
-
-                {!isLoading && !isError && hasMore && (
-                  <button onClick={() => setVisibleCount((c) => c + PAGE_SIZE)} className="catalog-load-more mt-6">
-                    Ver {Math.min(PAGE_SIZE, remaining)} más ({remaining} restante{remaining !== 1 ? 's' : ''})
+                <div className={styles.grid}>
+                  {visible.map((entry) => <CatalogCard key={`${entry.kind}-${entry.id}`} item={entry} />)}
+                </div>
+                {hasMore && (
+                  <button type="button" className={styles.loadMore} onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+                    Ver más productos ({filtered.length - visible.length})
                   </button>
                 )}
               </>
-            )}
-          </>
-        )}
-
-        {/* ═══════════════════════════════════════════════════════════════════
-            MODE: RAILS (discovery — no search, no URL filter)
-            ═══════════════════════════════════════════════════════════════════ */}
-        {!isGridMode && (
-          <>
-            {isLoading && (
-              <div className="space-y-2 px-4 sm:px-6">
-                {Array.from({ length: 4 }).map((_, i) => <SkeletonRail key={i} />)}
-              </div>
-            )}
-
-            {isError && (
-              <div className="flex flex-col items-center gap-3 py-12 text-center">
-                <p className="text-sm text-muted">No pudimos cargar los productos.</p>
-                <button onClick={() => refetch()} className="px-5 py-2 bg-brand-pink text-white text-sm font-medium rounded-full">Reintentar</button>
-              </div>
-            )}
-
-            {!isLoading && !isError && (
-              <>
-                {/* Nuevos Ingresos rail */}
-                {newArrivals.length > 0 && (
-                  <div ref={addRef} className="ds-reveal">
-                    <ProductRail
-                      title="Nuevos Ingresos"
-                      subtitle="Lo más reciente"
-                      products={newArrivals}
-                      seedKey="catalog-new"
-                      maxCards={10}
-                      viewAllTo="/catalogo"
-                    />
-                  </div>
-                )}
-
-                {/* Category navigation */}
-                <div ref={addRef} className="ds-reveal px-4 sm:px-6 mb-4">
-                  <CategoryGrid productsByType={productsByType} />
-                </div>
-
-                {/* Essences rail */}
-                {allEssences.length > 0 && (
-                  <div ref={addRef} className="ds-reveal">
-                    <section className="product-rail space-y-3" aria-labelledby="rail-essences">
-                      <div className="product-rail__header px-4 sm:px-6">
-                        <div>
-                          <p className="product-rail__subtitle">Perfumería</p>
-                          <h2 id="rail-essences" className="product-rail__title">Esencias</h2>
-                        </div>
-                        <a href="/catalogo?tipo=essence" className="product-rail__link" onClick={(e) => { e.preventDefault(); navigate('/catalogo?tipo=essence'); }}>
-                          Ver todo <ChevronRightIcon size={16} />
-                        </a>
-                      </div>
-                      <HorizontalCarousel cardWidth={204} gap={16}>
-                        <EssencesRailSecs secs={allEssences} />
-                      </HorizontalCarousel>
-                    </section>
-                  </div>
-                )}
-
-                {/* Product rails by type */}
-                {CATEGORY_ORDER.filter((t) => productsByType[t].length > 0).map((type) => (
-                  <div key={type} ref={addRef} className="ds-reveal">
-                    <ProductRail
-                      title={TYPE_META[type].title}
-                      subtitle={TYPE_META[type].subtitle}
-                      products={productsByType[type]}
-                      seedKey={`catalog-${type}`}
-                      maxCards={10}
-                      viewAllTo={TYPE_META[type].route}
-                    />
-                  </div>
-                ))}
-              </>
-            )}
-          </>
-        )}
-
-        {/* ── Challenge teaser ─────────────────────────────────────────── */}
-        {challenge && challenge.active && (
-          <div onClick={() => navigate('/juegos')} className="catalog-challenge p-4 mt-4 mx-4" role="link" aria-label="Ir a juegos — desafío semanal">
-            <div className="flex items-center gap-3">
-              <div className="catalog-challenge__icon"><Trophy size={22} className="text-brand-gold" strokeWidth={1.8} /></div>
-              <div className="flex-1 min-w-0">
-                <p className="font-heading font-semibold text-sm text-text-primary truncate">Desafío semanal</p>
-                <p className="font-body text-[12px] text-muted line-clamp-1">{challenge.description}</p>
-              </div>
-              <span className="catalog-challenge__reward flex-none">+{challenge.gramReward}g</span>
-            </div>
-            {challenge.myProgress && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-body text-[11px] text-muted">{challenge.myProgress.purchasesCount} / {challenge.requiredPurchases} compras</span>
-                  {challenge.myProgress.completed && <span className="font-body text-[11px] font-semibold text-emerald-500">¡Completado!</span>}
-                </div>
-                <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(249,168,37,0.2)' }}>
-                  <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (challenge.myProgress.purchasesCount / challenge.requiredPurchases) * 100)}%`, background: 'linear-gradient(90deg, #F9A825, #F57F17)' }} />
-                </div>
+            ) : (
+              <div className={styles.empty}>
+                <h2 className={styles.emptyTitle}>No encontramos productos</h2>
+                <p>Prueba con otros filtros o limpia la búsqueda.</p>
+                <button type="button" className={styles.emptyAction} onClick={clearFilters}>Limpiar filtros</button>
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      </main>
 
+      {drawerOpen && (
+        <>
+          <div className={styles.drawerBackdrop} onClick={() => setDrawerOpen(false)} />
+          <div className={styles.drawer} role="dialog" aria-modal="true" aria-label="Filtros del catálogo">
+            <div className={styles.drawerHeader}>
+              <h2 className={styles.drawerTitle}>Filtros</h2>
+              <button type="button" className={styles.drawerClose} onClick={() => setDrawerOpen(false)} aria-label="Cerrar filtros"><X size={20} /></button>
+            </div>
+            <div className={styles.drawerBody}>{filterContent}</div>
+            <div className={styles.drawerFooter}>
+              <button type="button" className={styles.clear} onClick={clearFilters}>Limpiar</button>
+              <button type="button" className={styles.drawerApply} onClick={() => setDrawerOpen(false)}>Ver {filtered.length} productos</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      <StoreFooter />
+      <FloatingWhatsApp />
       <BottomTabBar />
     </div>
-  );
-}
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function EssencesRailSecs({ secs }: { secs: Essence[] }) {
-  const shuffled = useDailyShuffled(secs, 'catalog-essences', 10);
-  return (
-    <>
-      {shuffled.map((essence) => (
-        <div key={essence.id} className="shrink-0 snap-start" style={{ width: 204 }}>
-          <EssenceRailCard essence={essence} />
-        </div>
-      ))}
-    </>
-  );
-}
-
-function ChevronRightIcon({ size }: { size: number }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
-  );
-}
-
-function RefreshCwIcon({ size }: { size: number }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="1 4 1 10 7 10" /><polyline points="23 20 23 14 17 14" /><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15" />
-    </svg>
   );
 }
