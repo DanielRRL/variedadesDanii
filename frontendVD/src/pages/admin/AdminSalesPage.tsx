@@ -323,7 +323,7 @@ export default function AdminSalesPage() {
 
   const { data: productsRes, isLoading: loadingProducts } = useQuery({
     queryKey: ['admin-products-pos'],
-    queryFn: () => adminGetProducts({ active: true, limit: 200 }),
+    queryFn: () => adminGetProducts({ active: true, limit: 500 }),
     staleTime: 60_000,
   });
 

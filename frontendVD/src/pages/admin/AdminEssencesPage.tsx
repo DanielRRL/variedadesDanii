@@ -6,7 +6,7 @@ import AdminConfirmDialog from '../../components/admin/AdminConfirmDialog';
 import { useToastStore } from '../../stores/toastStore';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
 import {
-  getEssences, getOlfactiveFamilies, getHouses, createEssence, updateEssence,
+  getAdminEssences, getOlfactiveFamilies, getHouses, createEssence, updateEssence,
   createHouse, createOlfactiveFamily, registerEssenceMovement, getLowStockAlerts, adminDeleteEssence,
   uploadImage,
 } from '../../services/api';
@@ -290,7 +290,7 @@ export default function AdminEssencesPage() {
   const [showDeletePassword, setShowDeletePassword] = useState(false);
   const [toggleTarget, setToggleTarget] = useState<Essence | null>(null);
 
-  const { data: essencesRes, isLoading, isError } = useQuery({ queryKey: ['admin-essences', page], queryFn: () => getEssences({ page, limit: 20 }), staleTime: 30_000 });
+  const { data: essencesRes, isLoading, isError } = useQuery({ queryKey: ['admin-essences', page, search], queryFn: () => getAdminEssences({ page, limit: 20, search: search || undefined }), staleTime: 30_000 });
   const { data: lowStockRes, isError: isLowStockError } = useQuery({ queryKey: ['admin-low-stock'], queryFn: () => getLowStockAlerts(), staleTime: 5 * 60_000 });
   const { data: familiesRes, isError: isFamiliesError } = useQuery({ queryKey: ['olfactive-families'], queryFn: () => getOlfactiveFamilies(), staleTime: 60_000 });
   const { data: housesRes, isError: isHousesError } = useQuery({ queryKey: ['houses'], queryFn: () => getHouses(), staleTime: 60_000 });
@@ -307,8 +307,6 @@ export default function AdminEssencesPage() {
   const housesRaw = housesRes?.data;
   const houses: House[] = Array.isArray(housesRaw) ? housesRaw : [];
 
-  const q = search.toLowerCase();
-  const filtered = q ? essences.filter(e => e.name.toLowerCase().includes(q) || e.olfactiveFamily?.name?.toLowerCase().includes(q) || (e.house?.name?.toLowerCase().includes(q)) || (e.house?.handle?.toLowerCase().includes(q))) : essences;
 
   const handleCreate = async (form: EssenceFormData) => { setSaving(true); try { await createEssence({ name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds.length > 0 ? form.tagIds : undefined, gender: form.gender, freeShipping: form.freeShipping, topNotes: form.topNotes.split(',').map(n => n.trim()).filter(Boolean), heartNotes: form.heartNotes.split(',').map(n => n.trim()).filter(Boolean), baseNotes: form.baseNotes.split(',').map(n => n.trim()).filter(Boolean), intensity: form.intensity ? Number(form.intensity) : null, durationHours: form.durationHours ? Number(form.durationHours) : null }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setCreateOpen(false); } catch { addToast('Error al crear esencia.', 'error'); } finally { setSaving(false); } };
   const handleEdit = async (form: EssenceFormData) => { if (!editTarget) return; setSaving(true); try { await updateEssence(editTarget.id, { name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds, gender: form.gender, freeShipping: form.freeShipping, topNotes: form.topNotes.split(',').map(n => n.trim()).filter(Boolean), heartNotes: form.heartNotes.split(',').map(n => n.trim()).filter(Boolean), baseNotes: form.baseNotes.split(',').map(n => n.trim()).filter(Boolean), intensity: form.intensity ? Number(form.intensity) : null, durationHours: form.durationHours ? Number(form.durationHours) : null }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setEditTarget(null); } catch { addToast('Error al actualizar esencia.', 'error'); } finally { setSaving(false); } };
@@ -339,21 +337,22 @@ export default function AdminEssencesPage() {
 
       <div className="admin-essences__search">
         <Search size={15} className="admin-essences__search-icon" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nombre, familia, casa..." className="admin-essences__search-input" />
+        <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Buscar por nombre, familia, casa..." className="admin-essences__search-input" />
       </div>
 
       {isLoading ? (
         <div className="admin-essences__loading"><Loader2 size={28} className="admin-essences__spinner" /></div>
-      ) : filtered.length === 0 ? (
+      ) : essences.length === 0 ? (
         <p className="admin-essences__empty">No se encontraron esencias.</p>
       ) : (
         <div className="admin-essences__grid">
-          {filtered.map(e => {
+          {essences.map(e => {
             const isActive = e.active !== false && e.isActive !== false;
             const stockMl = e.currentStockMl ?? 0;
             const minStock = e.minStockGrams ?? 30;
             const isLow = stockMl > 0 && stockMl < minStock;
             const pct = Math.min(100, (stockMl / Math.max(minStock * 2, 1)) * 100);
+            const hasProfile = Boolean(e.topNotes?.length || e.heartNotes?.length || e.baseNotes?.length || e.intensity || e.durationHours);
 
             return (
               <div key={e.id} className={clsx('admin-essences__card', !isActive && 'admin-essences__card--inactive')}>
@@ -368,22 +367,17 @@ export default function AdminEssencesPage() {
                   {stockMl === 0 && isActive && <span className="admin-essences__card-status admin-essences__card-status--low"><AlertTriangle size={9} /> Agotado</span>}
                   {isLow && <span className="admin-essences__card-status admin-essences__card-status--low"><AlertTriangle size={9} /> Bajo</span>}
                   {!isLow && stockMl > 0 && <span className="admin-essences__card-status admin-essences__card-status--ok">Disponible</span>}
-                  {e.gender && <span className="admin-essences__card-status admin-essences__card-status--ok">{e.gender === 'MUJER' ? '👩 Mujer' : e.gender === 'HOMBRE' ? '👨 Hombre' : '🧑 Unisex'}</span>}
+                  {e.gender && <span className="admin-essences__card-status admin-essences__card-status--ok">{e.gender === 'MUJER' ? 'Mujer' : e.gender === 'HOMBRE' ? 'Hombre' : 'Unisex'}</span>}
+                  <span className={clsx('admin-essences__card-status', hasProfile ? 'admin-essences__card-status--ok' : 'admin-essences__card-status--low')}>
+                    {hasProfile ? 'Perfil completo' : 'Perfil incompleto'}
+                  </span>
                   {e.house && <span className="admin-essences__card-house" title={e.house.name}>@{e.house.handle}</span>}
                 </div>
                 {e.olfactiveTags && e.olfactiveTags.length > 0 && (
                   <div className="admin-essences__card-tags">
                     {e.olfactiveTags.map(t => <span key={t.id} className="admin-essences__card-tag">{t.name}</span>)}
-        </div>
-      )}
-
-      {totalPages > 1 && (
-        <div className="admin-essences__pagination">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="admin-essences__page-btn">Anterior</button>
-          <span className="admin-essences__page-info">Pagina {page} de {totalPages}</span>
-          <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="admin-essences__page-btn">Siguiente</button>
-        </div>
-      )}
+                  </div>
+                )}
                 <div className="admin-essences__card-stock">
                   <div className="admin-essences__card-stock-row">
                     <span className="admin-essences__card-stock-label">Stock</span>
@@ -405,6 +399,14 @@ export default function AdminEssencesPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="admin-essences__pagination">
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="admin-essences__page-btn">Anterior</button>
+          <span className="admin-essences__page-info">Pagina {page} de {totalPages}</span>
+          <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="admin-essences__page-btn">Siguiente</button>
         </div>
       )}
 

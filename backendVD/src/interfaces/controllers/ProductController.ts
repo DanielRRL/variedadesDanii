@@ -590,11 +590,33 @@ export class ProductController {
       const type  = req.query.type as string | undefined;
       const genderQ = req.query.gender as string | undefined;
       const active = req.query.active as string | undefined;
+      const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+      const brand = typeof req.query.brand === "string" ? req.query.brand.trim() : "";
+      const family = typeof req.query.family === "string" ? req.query.family.trim() : "";
+      const incomplete = req.query.incomplete === "true";
 
       const where: any = {};
       if (type) where.productType = type;
       if (genderQ) where.gender = genderQ;
       if (active !== undefined) where.active = active === "true";
+      if (brand) where.brand = { equals: brand, mode: "insensitive" };
+      if (family) where.olfactiveFamily = { name: { equals: family, mode: "insensitive" } };
+      if (search) {
+        where.OR = [
+          { name: { contains: search, mode: "insensitive" } },
+          { brand: { contains: search, mode: "insensitive" } },
+        ];
+      }
+      if (incomplete) {
+        where.AND = [{
+          OR: [
+            { olfactiveFamilyId: null },
+            { topNotes: { isEmpty: true }, heartNotes: { isEmpty: true }, baseNotes: { isEmpty: true } },
+            { intensity: null },
+            { durationHours: null },
+          ],
+        }];
+      }
 
       const [products, total] = await Promise.all([
         prisma.product.findMany({

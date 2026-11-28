@@ -128,7 +128,7 @@ import { FavoriteController } from "./interfaces/controllers/FavoriteController"
 // --- Fabricas de rutas: cada una recibe su controlador y retorna un Router ---
 import { createAuthRoutes } from "./interfaces/routes/authRoutes";
 import { createUserRoutes } from "./interfaces/routes/userRoutes";
-import { createEssenceRoutes } from "./interfaces/routes/essenceRoutes";
+import { createEssenceRoutes, createAdminEssenceRoutes } from "./interfaces/routes/essenceRoutes";
 import { createBottleRoutes } from "./interfaces/routes/bottleRoutes";
 import { createProductRoutes } from "./interfaces/routes/productRoutes";
 import { createOrderRoutes } from "./interfaces/routes/orderRoutes";
@@ -330,6 +330,7 @@ export function createApp(): express.Application {
   app.use("/api/auth", createAuthRoutes(authController));
   app.use("/api/users", createUserRoutes(userController));
   app.use("/api/essences", createEssenceRoutes(essenceController));
+  app.use("/api/admin/essences", createAdminEssenceRoutes(essenceController));
   app.use("/api/bottles", createBottleRoutes(bottleController));
   app.use("/api/products", createProductRoutes(productController));
   app.use("/api/orders", createOrderRoutes(orderController));

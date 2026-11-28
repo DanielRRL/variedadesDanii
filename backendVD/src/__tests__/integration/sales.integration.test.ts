@@ -703,4 +703,29 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     expect(essenceResponse.body.data.durationHours).toBe(6);
   });
 
+  it("mantiene coherencia entre endpoints admin de catálogo", async () => {
+    const auth = { Authorization: `Bearer ${adminToken}` };
+
+    const essences = await request(app).get("/api/admin/essences?limit=100").set(auth);
+    expect(essences.status).toBe(200);
+    expect(Array.isArray(essences.body.data.essences)).toBe(true);
+    expect(essences.body.data.total).toBeGreaterThan(0);
+    expect(essences.body.data.totalPages).toBeGreaterThanOrEqual(1);
+
+    const search = await request(app).get("/api/admin/essences?search=Esencia").set(auth);
+    expect(search.status).toBe(200);
+    expect(search.body.data.essences.every((item: { name: string }) => item.name.toLowerCase().includes("esencia"))).toBe(true);
+
+    const inactive = await request(app).get("/api/admin/essences?active=false").set(auth);
+    expect(inactive.status).toBe(200);
+
+    const incomplete = await request(app).get("/api/admin/products?incomplete=true").set(auth);
+    expect(incomplete.status).toBe(200);
+    expect(Array.isArray(incomplete.body.data.products)).toBe(true);
+
+    const productSearch = await request(app).get("/api/admin/products?search=Perfil").set(auth);
+    expect(productSearch.status).toBe(200);
+    expect(productSearch.body.data.total).toBeGreaterThanOrEqual(1);
+  });
+
 })

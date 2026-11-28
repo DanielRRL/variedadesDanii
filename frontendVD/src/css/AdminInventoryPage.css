@@ -98,3 +98,28 @@
 @media (prefers-reduced-motion: reduce) { .admin-inventory__spinner { animation: none; } }
 
 @media (min-width: 640px) { .admin-inventory__filters { flex-direction: row; align-items: flex-end; gap: 1rem; } .admin-inventory__search { max-width: 24rem; min-width: 13rem; } }
+
+.admin-inventory__action-btn {
+  align-items: center;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.55rem;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 0.65rem;
+  font-weight: 700;
+  gap: 0.3rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.admin-inventory__action-btn:hover {
+  border-color: #d81b60;
+  color: #d81b60;
+}
+
+.admin-inventory__action-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

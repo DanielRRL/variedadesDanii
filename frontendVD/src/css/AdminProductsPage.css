@@ -55,7 +55,11 @@
 @keyframes admin-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .admin-products__spinner { animation: none; } }
 
-@media (max-width: 639px) { .admin-products__form-row { grid-template-columns: 1fr; } .admin-products__search { min-width: 0; } }
+@media (max-width: 639px) {
+  .admin-products__form-row { grid-template-columns: 1fr; }
+  .admin-products__search { flex: 1 0 100%; max-width: none; }
+  .admin-products__select { flex: 1; min-width: 0; }
+}
 
 /* ── Modal ──────────────────────────────────────────────────────────────── */
 .admin-products__modal-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; }

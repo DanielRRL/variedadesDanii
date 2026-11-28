@@ -431,6 +431,15 @@ export const getLowStockAlerts = (threshold?: number) =>
 export const downloadSalesCSV = (params?: { from?: string; to?: string }) =>
   api.get('/api/admin/reports/sales/csv', { params, responseType: 'blob' });
 
+export const downloadSalesPDF = (params?: { from?: string; to?: string }) =>
+  api.get('/api/admin/reports/sales/pdf', { params, responseType: 'blob' });
+
+export const downloadInventoryCSV = () =>
+  api.get('/api/admin/reports/inventory/csv', { responseType: 'blob' });
+
+export const downloadClientsCSV = () =>
+  api.get('/api/admin/reports/clients/csv', { responseType: 'blob' });
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ADMIN — Orders
 // ─────────────────────────────────────────────────────────────────────────────
@@ -606,8 +615,25 @@ export const getMyChallengeProgress = () =>
  * GET /api/admin/products?page&type&active
  * Paginated product list with filters for admin panel.
  */
-export const adminGetProducts = (params?: { page?: number; type?: string; gender?: string; active?: boolean; limit?: number }) =>
-  api.get('/api/admin/products', { params });
+export const adminGetProducts = (params?: {
+  page?: number;
+  type?: string;
+  gender?: string;
+  active?: boolean;
+  limit?: number;
+  search?: string;
+  brand?: string;
+  family?: string;
+  incomplete?: boolean;
+}) => api.get('/api/admin/products', { params });
+
+/** Lista completa de esencias para administración, incluyendo inactivas. */
+export const getAdminEssences = (params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  active?: boolean;
+}) => api.get('/api/admin/essences', { params });
 
 /**
  * POST /api/admin/products

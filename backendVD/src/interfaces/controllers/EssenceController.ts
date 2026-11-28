@@ -103,6 +103,79 @@ export class EssenceController {
 
   // ── Essence CRUD ─────────────────────────────────────────────────────
 
+
+  /** GET /api/admin/essences - Lista completa para administracion. */
+  adminGetAll = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10) || 20));
+      const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+      const active = req.query.active as string | undefined;
+      const where: any = {};
+      if (active === "true" || active === "false") where.active = active === "true";
+      if (search) {
+        where.OR = [
+          { name: { contains: search, mode: "insensitive" } },
+          { inspirationBrand: { contains: search, mode: "insensitive" } },
+          { house: { name: { contains: search, mode: "insensitive" } } },
+          { olfactiveFamily: { name: { contains: search, mode: "insensitive" } } },
+        ];
+      }
+
+      const [essences, total] = await Promise.all([
+        prisma.essence.findMany({
+          where,
+          include: {
+            olfactiveFamily: true,
+            house: true,
+            olfactiveTags: { include: { olfactiveFamily: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        prisma.essence.count({ where }),
+      ]);
+
+      res.json({
+        success: true,
+        data: {
+          essences: essences.map((e) => ({
+            id: e.id,
+            name: e.name,
+            description: e.description,
+            olfactiveFamily: e.olfactiveFamily ? { id: e.olfactiveFamily.id, name: e.olfactiveFamily.name } : undefined,
+            inspirationBrand: e.inspirationBrand,
+            house: e.house ? { id: e.house.id, name: e.house.name, handle: e.house.handle } : undefined,
+            houseId: e.houseId,
+            photoUrl: e.photoUrl,
+            active: e.active,
+            gender: e.gender,
+            freeShipping: e.freeShipping,
+            topNotes: e.topNotes,
+            heartNotes: e.heartNotes,
+            baseNotes: e.baseNotes,
+            intensity: e.intensity,
+            durationHours: e.durationHours,
+            olfactiveTags: e.olfactiveTags?.map((t: any) => ({ id: t.olfactiveFamily.id, name: t.olfactiveFamily.name })) ?? [],
+            currentStockMl: e.stockMl,
+            createdAt: e.createdAt,
+            updatedAt: e.updatedAt,
+          })),
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
   /** GET /essences - Lista con stock actual y paginacion. */
   getAll = async (
     req: Request,
@@ -141,6 +214,11 @@ export class EssenceController {
           active: e.active,
           gender: e.gender,
           freeShipping: e.freeShipping,
+          topNotes: e.topNotes,
+          heartNotes: e.heartNotes,
+          baseNotes: e.baseNotes,
+          intensity: e.intensity,
+          durationHours: e.durationHours,
           olfactiveTags: e.olfactiveTags?.map((t: any) => ({ id: t.olfactiveFamily.id, name: t.olfactiveFamily.name })) ?? [],
           currentStockMl: e.stockMl,
           createdAt: e.createdAt,

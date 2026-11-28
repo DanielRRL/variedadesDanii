@@ -45,6 +45,7 @@ const PRODUCT_TYPES: Record<string, string> = {
   MAKEUP:          'Maquillaje',
   SPLASH:          'Splash',
   ACCESSORY:       'Accesorios',
+  ESSENCE_CATALOG: 'Esencias canjeables',
 };
 
 const GENDER_LABELS: Record<string, string> = {
@@ -136,7 +137,7 @@ function ProductForm({
         <div className="admin-products__form-group">
           <label className="admin-products__form-label">Tipo</label>
           <select value={form.productType} onChange={(e) => set('productType', e.target.value)} className="admin-products__form-select">
-            {Object.entries(PRODUCT_TYPES).filter(([k]) => k !== 'ALL').map(([k, v]) => (
+            {Object.entries(PRODUCT_TYPES).filter(([k]) => k !== 'ALL' && k !== 'ESSENCE_CATALOG').map(([k, v]) => (
               <option key={k} value={k}>{v}</option>
             ))}
           </select>
@@ -314,6 +315,7 @@ export default function AdminProductsPage() {
   const [genderFilter, setGenderFilter] = useState('ALL');
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [search, setSearch] = useState('');
+  const [incompleteFilter, setIncompleteFilter] = useState(false);
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Product | null>(null);
@@ -334,8 +336,8 @@ export default function AdminProductsPage() {
   const families: OlfactiveFamily[] = Array.isArray(familiesRes?.data) ? familiesRes.data : [];
 
   const { data: res, isLoading, isError } = useQuery({
-    queryKey: ['admin-products', typeFilter, genderFilter, activeFilter, page],
-    queryFn: () => adminGetProducts({ page, type: typeFilter === 'ALL' ? undefined : typeFilter, gender: genderFilter === 'ALL' ? undefined : genderFilter, active: activeFilter === 'all' ? undefined : activeFilter === 'active' }),
+    queryKey: ['admin-products', typeFilter, genderFilter, activeFilter, search, incompleteFilter, page],
+    queryFn: () => adminGetProducts({ page, search: search || undefined, incomplete: incompleteFilter || undefined, type: typeFilter === 'ALL' ? undefined : typeFilter, gender: genderFilter === 'ALL' ? undefined : genderFilter, active: activeFilter === 'all' ? undefined : activeFilter === 'active' }),
     staleTime: 30_000,
   });
 
@@ -343,9 +345,7 @@ export default function AdminProductsPage() {
   const products: Product[] = Array.isArray(productsRaw) ? productsRaw : [];
   const totalPages: number = res?.data?.totalPages ?? 1;
 
-  const filtered = search
-    ? products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
-    : products;
+  const filtered = products;
 
   const formToPayload = (form: ProductFormData) => ({
     name: form.name,
@@ -436,8 +436,8 @@ export default function AdminProductsPage() {
         <div className="admin-products__search">
           <Search size={15} className="admin-products__search-icon" />
           <input
-            value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre…" className="admin-products__search-input"
+            value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Buscar por nombre o marca…" className="admin-products__search-input"
           />
         </div>
         <select
@@ -454,6 +454,15 @@ export default function AdminProductsPage() {
         >
           {Object.entries(GENDER_LABELS).map(([k, v]) => (<option key={k} value={k}>{v}</option>))}
         </select>
+        <div className="admin-products__toggle-group">
+          <button
+            type="button"
+            onClick={() => { setIncompleteFilter((value) => !value); setPage(1); }}
+            className={clsx('admin-products__toggle-btn', incompleteFilter && 'admin-products__toggle-btn--active')}
+          >
+            Perfil incompleto
+          </button>
+        </div>
         <div className="admin-products__toggle-group">
           {(['all', 'active', 'inactive'] as const).map((f) => (
             <button
@@ -493,7 +502,9 @@ export default function AdminProductsPage() {
                         )}
                         <div className="admin-products__td-info-text">
                           <p className="admin-products__td-name">{p.name}</p>
-                          {p.description && <p className="admin-products__td-desc">{p.description}</p>}
+                          <p className="admin-products__td-desc">
+                            {[p.brand, p.olfactiveFamily?.name, p.description].filter(Boolean).join(' · ') || 'Sin marca ni familia'}
+                          </p>
                         </div>
                       </div>
                     </td>

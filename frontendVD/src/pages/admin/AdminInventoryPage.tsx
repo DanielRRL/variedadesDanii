@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, AlertTriangle, Plus, Minus, X, Package } from 'lucide-react';
+import { Search, AlertTriangle, Plus, Minus, X, Package, Download } from 'lucide-react';
 import clsx from 'clsx';
-import { getEssences, adminGetProducts, registerEssenceMovement } from '../../services/api';
+import { getAdminEssences, adminGetProducts, registerEssenceMovement, downloadInventoryCSV } from '../../services/api';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
 import type { Essence, Product } from '../../types';
 import { OZ_TO_ML } from '../../utils/priceCalculator';
@@ -112,12 +112,13 @@ export default function AdminInventoryPage() {
   const [activeTab, setActiveTab] = useState('ALL');
   const [search, setSearch] = useState('');
   const [movementTarget, setMovementTarget] = useState<Essence | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const { data: essencesData, isLoading: loadingEssences, isError: isEssencesError } = useQuery({
-    queryKey: ['essences-inventory'], queryFn: () => getEssences({ limit: 200 }), staleTime: 60_000,
+    queryKey: ['essences-inventory'], queryFn: () => getAdminEssences({ limit: 100 }), staleTime: 60_000,
   });
   const { data: productsData, isLoading: loadingProducts, isError: isProductsError } = useQuery({
-    queryKey: ['products-inventory'], queryFn: () => adminGetProducts({ page: 1 }), staleTime: 60_000,
+    queryKey: ['products-inventory'], queryFn: () => adminGetProducts({ page: 1, limit: 500 }), staleTime: 60_000,
   });
 
   if (isEssencesError || isProductsError) return <AdminQueryError />;
@@ -139,6 +140,23 @@ export default function AdminInventoryPage() {
   const lowStockProducts = rawProducts.filter(p => p.stockUnits <= 5 && p.productType !== 'ESSENCE_CATALOG').length;
   const isLoading = loadingEssences || loadingProducts;
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await downloadInventoryCSV();
+      const url = URL.createObjectURL(new Blob([res.data as BlobPart], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'inventario-esencias.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // El botón mantiene la vista estable si falla la descarga.
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="admin-inventory">
       <div className="admin-inventory__header">
@@ -149,6 +167,9 @@ export default function AdminInventoryPage() {
         <div className="admin-inventory__alerts">
           {lowCount > 0 && <span className="admin-inventory__alert admin-inventory__alert--orange"><AlertTriangle size={12} />{lowCount} stock bajo</span>}
           {lowStockProducts > 0 && <span className="admin-inventory__alert admin-inventory__alert--red"><AlertTriangle size={12} />{lowStockProducts} prod. bajo</span>}
+          <button type="button" onClick={handleExport} disabled={exporting} className="admin-inventory__action-btn">
+            <Download size={12} /> {exporting ? 'Exportando…' : 'CSV'}
+          </button>
         </div>
       </div>
 

@@ -31,6 +31,15 @@ import { validate } from "../validators/validate";
  * Crea y retorna el router de esencias.
  * @param essenceController - Controlador inyectado desde app.ts.
  */
+export const createAdminEssenceRoutes = (
+  essenceController: EssenceController
+): Router => {
+  const router = Router();
+  router.use(authMiddleware, roleMiddleware("ADMIN"));
+  router.get("/", essenceController.adminGetAll);
+  return router;
+};
+
 export const createEssenceRoutes = (
   essenceController: EssenceController
 ): Router => {
