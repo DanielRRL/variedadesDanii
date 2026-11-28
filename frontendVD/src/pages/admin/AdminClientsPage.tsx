@@ -5,11 +5,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Search, Eye, ShoppingBag, Gem, Gift, Users, ShieldCheck,
+  Search, Eye, ShoppingBag, Gem, Gift, Users, ShieldCheck, Download,
 } from "lucide-react";
 import clsx from "clsx";
 
-import { searchUsers, getClientHistory, adminVerifyUser } from "../../services/api";
+import { searchUsers, getClientHistory, adminVerifyUser, downloadClientsCSV } from "../../services/api";
 import { formatCOP } from "../../utils/format";
 import AdminTable from "../../components/admin/AdminTable";
 import AdminPageHeader from "../../components/admin/AdminPageHeader";
@@ -138,6 +138,7 @@ export default function AdminClientsPage() {
   const [page, setPage] = useState(1);
   const [historyUser, setHistoryUser] = useState<{ id: string; name: string } | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const { data: res, isLoading, isError } = useQuery({
     queryKey: ["admin-clients", search, page],
@@ -149,6 +150,23 @@ export default function AdminClientsPage() {
   const users: User[] = res?.data?.users ?? [];
   const totalPages: number = res?.data?.totalPages ?? 1;
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await downloadClientsCSV();
+      const url = URL.createObjectURL(new Blob([res.data as BlobPart], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'clientes-fidelizacion.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      addToast('Error al exportar clientes.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleVerify = async (userId: string) => {
     setVerifyingId(userId);
     try { await adminVerifyUser(userId); queryClient.invalidateQueries({ queryKey: ["admin-clients"] }); }
@@ -158,7 +176,11 @@ export default function AdminClientsPage() {
 
   return (
     <div className="admin-clients">
-      <AdminPageHeader title="Clientes" description="Busca y gestiona la información de los clientes" />
+      <AdminPageHeader
+        title="Clientes"
+        description="Busca y gestiona la información de los clientes"
+        action={{ label: exporting ? 'Exportando…' : 'Exportar CSV', icon: Download, onClick: handleExport, loading: exporting }}
+      />
 
       <div className="admin-clients__search">
         <Search size={15} className="admin-clients__search-icon" />

@@ -58,6 +58,7 @@ const PoliciesPage         = lazy(() => import('../pages/PoliciesPage'));
 const AdminDashboardPage   = lazy(() => import('../pages/admin/AdminDashboardPage'));
 const AdminInventoryPage   = lazy(() => import('../pages/admin/AdminInventoryPage'));
 const AdminOrdersPage      = lazy(() => import('../pages/admin/AdminOrdersPage'));
+const AdminOrderDetailPage = lazy(() => import('../pages/admin/AdminOrderDetailPage'));
 const AdminClientsPage     = lazy(() => import('../pages/admin/AdminClientsPage'));
 const AdminEssencesPage    = lazy(() => import('../pages/admin/AdminEssencesPage'));
 const AdminLoyaltyPage     = lazy(() => import('../pages/admin/AdminLoyaltyPage'));
@@ -131,6 +132,7 @@ export const router = createBrowserRouter([
               { path: '/admin',                element: <AdminDashboardPage />   },
               { path: '/admin/inventario',     element: <AdminInventoryPage />   },
               { path: '/admin/pedidos',        element: <AdminOrdersPage />      },
+              { path: '/admin/pedidos/:id',    element: <AdminOrderDetailPage /> },
               { path: '/admin/esencias',       element: <AdminEssencesPage />    },
               { path: '/admin/clientes',       element: <AdminClientsPage />     },
               { path: '/admin/fidelizacion',   element: <AdminLoyaltyPage />     },

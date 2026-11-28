@@ -7,7 +7,8 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Download, ChevronDown, ShoppingBag as ShoppingBagIcon } from "lucide-react";
+import { Search, Download, ChevronDown, Eye, ShoppingBag as ShoppingBagIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 import { clsx } from "clsx";
 
 import { getAdminOrders, updateOrderStatus, downloadSalesCSV } from "../../services/api";
@@ -183,11 +184,15 @@ export default function AdminOrdersPage() {
     queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
 
   const handleExport = async () => {
+    if (!from || !to) {
+      addToast("Selecciona Desde y Hasta para exportar.", "warning");
+      return;
+    }
     setCsvBusy(true);
     try {
       const res = await downloadSalesCSV({
-        from: from || undefined,
-        to: to || undefined,
+        from,
+        to: `${to}T23:59:59`,
       });
       const blob = new Blob([res.data as BlobPart], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
@@ -406,6 +411,9 @@ export default function AdminOrdersPage() {
                 />
               </td>
               <td className="admin-orders__td-actions">
+                <Link to={`/admin/pedidos/${order.id}`} className="admin-orders__status-trigger" aria-label={`Ver pedido ${order.orderNumber}`} style={{ marginRight: '.35rem', textDecoration: 'none' }}>
+                  <Eye size={12} />
+                </Link>
                 <StatusDropdown
                   orderId={order.id}
                   current={order.status}

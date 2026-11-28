@@ -53,6 +53,7 @@ import {
   getSalesByProductType,
   adminGetPendingRedemptions,
   downloadSalesCSV,
+  downloadSalesPDF,
 } from "../../services/api";
 import { formatCOP, formatCOPSplit } from "../../utils/format";
 import { cn } from "../../utils/cn";
@@ -85,7 +86,7 @@ function getDateRange(period: Period): { from: string; to: string } {
 
   return {
     from: from.toISOString(),
-    to: period === "today" ? tomorrow.toISOString() : today.toISOString(),
+    to: tomorrow.toISOString(),
   };
 }
 
@@ -253,6 +254,7 @@ export default function AdminDashboardPage() {
   const addToast = useToastStore((s) => s.addToast);
   const [period, setPeriod] = useState<Period>("today");
   const [downloadingCSV, setDownloadingCSV] = useState(false);
+  const [downloadingPDF, setDownloadingPDF] = useState(false);
 
   const {
     data: dashRes,
@@ -295,14 +297,35 @@ export default function AdminDashboardPage() {
     staleTime: 60_000,
   });
 
+  const handleExportPDF = async () => {
+    const range = getDateRange(period);
+    const dateTag = `${range.from.slice(0, 10)}_${range.to.slice(0, 10)}`;
+    setDownloadingPDF(true);
+    try {
+      const res = await downloadSalesPDF(range);
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ventas_${dateTag}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      addToast("Error al descargar el PDF.", "error");
+    } finally {
+      setDownloadingPDF(false);
+    }
+  };
+
   const handleExportCSV = async () => {
+    const range = getDateRange(period);
+    const dateTag = `${range.from.slice(0, 10)}_${range.to.slice(0, 10)}`;
     setDownloadingCSV(true);
     try {
-      const res = await downloadSalesCSV(getDateRange(period));
+      const res = await downloadSalesCSV(range);
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `ventas_${getDateRange(period).from}_${getDateRange(period).to}.csv`;
+      a.download = `ventas_${dateTag}.csv`;
       a.click();
       window.URL.revokeObjectURL(url);
     } catch {
@@ -557,6 +580,29 @@ export default function AdminDashboardPage() {
                 Ventas por período
               </PageSectionHeading>
               <PeriodToggle period={period} onChange={setPeriod} />
+              <button
+                onClick={handleExportPDF}
+                disabled={downloadingPDF}
+                aria-label="Descargar PDF"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.375rem",
+                  padding: "0.375rem 0.75rem",
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
+                  color: "#64748B",
+                  border: "1px solid #E2E8F0",
+                  borderRadius: "0.5rem",
+                  background: "white",
+                  cursor: downloadingPDF ? "wait" : "pointer",
+                  opacity: downloadingPDF ? 0.5 : 1,
+                }}
+              >
+                {downloadingPDF ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                PDF
+              </button>
               <button
                 onClick={handleExportCSV}
                 disabled={downloadingCSV}

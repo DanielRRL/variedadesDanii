@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import clsx from 'clsx';
-import { getRevenueSummary, getPOSSales, downloadSalesCSV } from '../../services/api';
+import { getRevenueSummary, getPOSSales, downloadSalesCSV, downloadSalesPDF } from '../../services/api';
+import { useToastStore } from '../../stores/toastStore';
 import { formatCOP } from '../../utils/format';
 import { STATUS_LABELS } from './adminShared';
 import type { RevenueSummary, Order } from '../../types';
@@ -73,6 +74,7 @@ function TopProductsTable({ title, products }: { title: string; products: { name
 }
 
 export default function AdminRevenueReportPage() {
+  const addToast = useToastStore((s) => s.addToast);
   const [period, setPeriod] = useState<Period>('month');
   const [customFrom, setCustomFrom] = useState(daysAgo(30));
   const [customTo, setCustomTo] = useState(todayISO());
@@ -105,15 +107,36 @@ export default function AdminRevenueReportPage() {
     ];
   }, [revenue]);
 
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+
   const handleExportCSV = useCallback(async () => {
+    setExporting('csv');
     try {
       const res = await downloadSalesCSV({ from, to });
       const blob = new Blob([res.data as BlobPart], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = `ventas_${from}_${to}.csv`; a.click();
       URL.revokeObjectURL(url);
-    } catch { /* silently fail */ }
-  }, [from, to]);
+    } catch {
+      addToast('No se pudo exportar el CSV.', 'error');
+    } finally {
+      setExporting(null);
+    }
+  }, [from, to, addToast]);
+
+  const handleExportPDF = useCallback(async () => {
+    setExporting('pdf');
+    try {
+      const res = await downloadSalesPDF({ from, to });
+      const url = URL.createObjectURL(new Blob([res.data as BlobPart], { type: 'application/pdf' }));
+      const a = document.createElement('a'); a.href = url; a.download = `ventas_${from}_${to}.pdf`; a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      addToast('No se pudo exportar el PDF.', 'error');
+    } finally {
+      setExporting(null);
+    }
+  }, [from, to, addToast]);
 
   if (isRevenueError || isSalesError) return <AdminQueryError />;
 
@@ -127,9 +150,14 @@ export default function AdminRevenueReportPage() {
     <div className="admin-revenue">
       <div className="admin-revenue__header">
         <h1 className="admin-revenue__title">Reporte de Ganancias</h1>
-        <button onClick={handleExportCSV} className="admin-revenue__export-btn">
-          <Download size={14} /> Exportar CSV
-        </button>
+        <div style={{ display: 'flex', gap: '.4rem' }}>
+          <button onClick={handleExportPDF} disabled={exporting !== null} className="admin-revenue__export-btn">
+            <Download size={14} /> {exporting === 'pdf' ? 'Generando…' : 'PDF'}
+          </button>
+          <button onClick={handleExportCSV} disabled={exporting !== null} className="admin-revenue__export-btn">
+            <Download size={14} /> {exporting === 'csv' ? 'Generando…' : 'CSV'}
+          </button>
+        </div>
       </div>
 
       <div className="admin-revenue__period">
