@@ -26,6 +26,7 @@ import {
   adminToggleProduct,
   adminAddProductStock,
   adminDeleteProduct,
+  getOlfactiveFamilies,
   uploadImage,
 } from '../../services/api';
 import { formatCOP } from '../../utils/format';
@@ -33,7 +34,7 @@ import { normaliseDriveUrl, getImageSrc } from '../../utils/imageUtils';
 import AdminConfirmDialog from '../../components/admin/AdminConfirmDialog';
 import { useToastStore } from '../../stores/toastStore';
 import { AdminQueryError } from '../../components/admin/AdminQueryError';
-import type { Product } from '../../types';
+import type { OlfactiveFamily, Product } from '../../types';
 import '../../css/AdminProductsPage.css';
 
 const PRODUCT_TYPES: Record<string, string> = {
@@ -52,6 +53,8 @@ const GENDER_LABELS: Record<string, string> = {
   HOMBRE: 'Hombre',
   UNISEX: 'Unisex',
 };
+
+const PRODUCT_BRANDS = ['Prestige', 'Expressions', 'Esika', 'Avon', 'Natura', 'Zyson', 'Yamal', 'Label'];
 
 // ── Modal ──────────────────────────────────────────────────────────────────
 
@@ -89,20 +92,29 @@ type ProductFormData = {
   photoUrl: string;
   gender: string;
   freeShipping: boolean;
+  brand: string;
+  olfactiveFamilyId: string;
+  topNotes: string;
+  heartNotes: string;
+  baseNotes: string;
+  intensity: string;
+  durationHours: string;
 };
 
 const EMPTY_FORM: ProductFormData = {
   name: '', description: '', productType: 'LOTION',
   price: '', stockUnits: '', photoUrl: '', gender: 'UNISEX', freeShipping: false,
+  brand: '', olfactiveFamilyId: '', topNotes: '', heartNotes: '', baseNotes: '', intensity: '', durationHours: '',
 };
 
 function ProductForm({
-  initial, onSubmit, loading, submitLabel,
+  initial, onSubmit, loading, submitLabel, families,
 }: {
   initial: ProductFormData;
   onSubmit: (d: ProductFormData) => void;
   loading: boolean;
   submitLabel: string;
+  families: OlfactiveFamily[];
 }) {
   const [form, setForm] = useState<ProductFormData>(initial);
   const [photoMode, setPhotoMode] = useState<'upload' | 'url'>('url');
@@ -146,6 +158,53 @@ function ProductForm({
         <label className="admin-products__form-label">Stock (unidades)</label>
         <input required type="number" min={0} value={form.stockUnits} onChange={(e) => set('stockUnits', e.target.value)} className="admin-products__form-input" />
       </div>
+
+      <div className="admin-products__form-row">
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Marca / laboratorio</label>
+          <input list="product-brand-options" value={form.brand} onChange={(e) => set('brand', e.target.value)} className="admin-products__form-input" placeholder="Ej: Prestige" />
+          <datalist id="product-brand-options">
+            {PRODUCT_BRANDS.map((brand) => <option key={brand} value={brand} />)}
+          </datalist>
+        </div>
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Familia olfativa</label>
+          <select value={form.olfactiveFamilyId} onChange={(e) => set('olfactiveFamilyId', e.target.value)} className="admin-products__form-select">
+            <option value="">Sin familia</option>
+            {families.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div className="admin-products__form-row">
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Notas de salida</label>
+          <input value={form.topNotes} onChange={(e) => set('topNotes', e.target.value)} className="admin-products__form-input" placeholder="Bergamota, limón..." />
+        </div>
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Notas de corazón</label>
+          <input value={form.heartNotes} onChange={(e) => set('heartNotes', e.target.value)} className="admin-products__form-input" placeholder="Lavanda, geranio..." />
+        </div>
+      </div>
+
+      <div className="admin-products__form-row">
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Notas de fondo</label>
+          <input value={form.baseNotes} onChange={(e) => set('baseNotes', e.target.value)} className="admin-products__form-input" placeholder="Ámbar, vainilla..." />
+        </div>
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Intensidad (1–5)</label>
+          <select value={form.intensity} onChange={(e) => set('intensity', e.target.value)} className="admin-products__form-select">
+            <option value="">Sin dato</option>
+            {[1,2,3,4,5].map((level) => <option key={level} value={level}>{level}</option>)}
+          </select>
+        </div>
+        <div className="admin-products__form-group">
+          <label className="admin-products__form-label">Duración (horas)</label>
+          <input type="number" min={1} max={24} value={form.durationHours} onChange={(e) => set('durationHours', e.target.value)} className="admin-products__form-input" placeholder="Ej: 6" />
+        </div>
+      </div>
+
       <label className="admin-products__form-check">
         <input type="checkbox" checked={form.freeShipping} onChange={(e) => set('freeShipping', e.target.checked)} />
         Envío gratis en Armenia
@@ -267,6 +326,13 @@ export default function AdminProductsPage() {
   const [toggleTarget, setToggleTarget] = useState<Product | null>(null);
   const [showDeletePassword, setShowDeletePassword] = useState(false);
 
+  const { data: familiesRes } = useQuery({
+    queryKey: ['olfactive-families'],
+    queryFn: getOlfactiveFamilies,
+    staleTime: 5 * 60_000,
+  });
+  const families: OlfactiveFamily[] = Array.isArray(familiesRes?.data) ? familiesRes.data : [];
+
   const { data: res, isLoading, isError } = useQuery({
     queryKey: ['admin-products', typeFilter, genderFilter, activeFilter, page],
     queryFn: () => adminGetProducts({ page, type: typeFilter === 'ALL' ? undefined : typeFilter, gender: genderFilter === 'ALL' ? undefined : genderFilter, active: activeFilter === 'all' ? undefined : activeFilter === 'active' }),
@@ -281,17 +347,28 @@ export default function AdminProductsPage() {
     ? products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
     : products;
 
+  const formToPayload = (form: ProductFormData) => ({
+    name: form.name,
+    description: form.description || undefined,
+    productType: form.productType,
+    price: Number(form.price),
+    stockUnits: Number(form.stockUnits),
+    photoUrl: form.photoUrl || undefined,
+    gender: form.gender as Product['gender'],
+    freeShipping: form.freeShipping,
+    brand: form.brand.trim() || null,
+    olfactiveFamilyId: form.olfactiveFamilyId || null,
+    topNotes: form.topNotes.split(',').map((note) => note.trim()).filter(Boolean),
+    heartNotes: form.heartNotes.split(',').map((note) => note.trim()).filter(Boolean),
+    baseNotes: form.baseNotes.split(',').map((note) => note.trim()).filter(Boolean),
+    intensity: form.intensity ? Number(form.intensity) : null,
+    durationHours: form.durationHours ? Number(form.durationHours) : null,
+  });
+
   const handleCreate = async (form: ProductFormData) => {
     setSaving(true);
     try {
-      await adminCreateProduct({
-        name: form.name, description: form.description || undefined,
-        productType: form.productType, price: Number(form.price),
-        stockUnits: Number(form.stockUnits),
-        photoUrl: form.photoUrl || undefined,
-        gender: form.gender as Product['gender'],
-        freeShipping: form.freeShipping,
-      });
+      await adminCreateProduct(formToPayload(form));
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       setCreateOpen(false);
     } catch { addToast('Error al crear producto.', 'error'); }
@@ -303,12 +380,8 @@ export default function AdminProductsPage() {
     setSaving(true);
     try {
       await adminUpdateProduct(editTarget.id, {
-        name: form.name, description: form.description || undefined,
-        productType: form.productType as Product['productType'], price: Number(form.price),
-        stockUnits: Number(form.stockUnits),
-        photoUrl: form.photoUrl || undefined,
-        gender: form.gender as Product['gender'],
-        freeShipping: form.freeShipping,
+        ...formToPayload(form),
+        productType: form.productType as Product['productType'],
       });
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       setEditTarget(null);
@@ -466,7 +539,7 @@ export default function AdminProductsPage() {
       </div>
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Nuevo Producto">
-        <ProductForm initial={EMPTY_FORM} onSubmit={handleCreate} loading={saving} submitLabel="Crear producto" />
+        <ProductForm initial={EMPTY_FORM} onSubmit={handleCreate} loading={saving} submitLabel="Crear producto" families={families} />
       </Modal>
 
       <Modal open={!!editTarget} onClose={() => setEditTarget(null)} title="Editar Producto">
@@ -479,8 +552,15 @@ export default function AdminProductsPage() {
               photoUrl: editTarget.photoUrl || '',
               gender: editTarget.gender ?? 'UNISEX',
               freeShipping: Boolean(editTarget.freeShipping),
+              brand: editTarget.brand ?? '',
+              olfactiveFamilyId: editTarget.olfactiveFamilyId ?? '',
+              topNotes: (editTarget.topNotes ?? []).join(', '),
+              heartNotes: (editTarget.heartNotes ?? []).join(', '),
+              baseNotes: (editTarget.baseNotes ?? []).join(', '),
+              intensity: editTarget.intensity ? String(editTarget.intensity) : '',
+              durationHours: editTarget.durationHours ? String(editTarget.durationHours) : '', 
             }}
-            onSubmit={handleEdit} loading={saving} submitLabel="Guardar cambios"
+            onSubmit={handleEdit} loading={saving} submitLabel="Guardar cambios" families={families}
           />
         )}
       </Modal>

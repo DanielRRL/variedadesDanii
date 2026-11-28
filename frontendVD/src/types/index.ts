@@ -231,6 +231,11 @@ export interface Essence {
   active?: boolean;
   /** Si el envío es gratis en Armenia al incluir la esencia. */
   freeShipping?: boolean;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   /** Minimum stock threshold in grams that triggers a low-stock alert. */
   minStockGrams?: number;
   /** Returned only when the endpoint includes stock data (admin / catalog with stock). */
@@ -282,6 +287,14 @@ export interface Product {
   stockUnits: number;
   /** Si el envío es gratis en Armenia al incluir el producto. */
   freeShipping?: boolean;
+  brand?: string | null;
+  olfactiveFamilyId?: string | null;
+  olfactiveFamily?: { id: string; name: string } | null;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   photoUrl?: string;
   /** ISO 8601 creation timestamp. */
   createdAt?: string;
@@ -293,11 +306,17 @@ export interface HomeCatalogItem {
   id: string;
   kind: 'PRODUCT' | 'ESSENCE';
   name: string;
+  brand?: string | null;
   priceFrom: number;
   photoUrl: string | null;
   gender: string;
   productType?: string;
-  family?: string;
+  family?: string | null;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   stock: number;
   freeShipping: boolean;
   createdAt: string;

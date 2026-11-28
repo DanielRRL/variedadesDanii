@@ -30,6 +30,13 @@ export interface ProductProps {
   price: number;              // Precio en pesos colombianos.
   /** Género al que va dirigido: MUJER, HOMBRE o UNISEX. */
   gender?: string;
+  brand?: string | null;
+  olfactiveFamilyId?: string | null;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   productType?: string;
   generatesGram?: boolean;
   stockUnits?: number;
@@ -54,6 +61,13 @@ export class Product {
   public mlQuantity?: number | null;
   public price: number;
   public gender: string;
+  public brand?: string | null;
+  public olfactiveFamilyId?: string | null;
+  public topNotes: string[];
+  public heartNotes: string[];
+  public baseNotes: string[];
+  public intensity?: number | null;
+  public durationHours?: number | null;
   public productType: string;
   public generatesGram: boolean;
   public stockUnits: number;
@@ -88,6 +102,13 @@ export class Product {
     this.mlQuantity = props.mlQuantity;
     this.price = props.price;
     this.gender = props.gender ?? "UNISEX";
+    this.brand = props.brand ?? null;
+    this.olfactiveFamilyId = props.olfactiveFamilyId ?? null;
+    this.topNotes = props.topNotes ?? [];
+    this.heartNotes = props.heartNotes ?? [];
+    this.baseNotes = props.baseNotes ?? [];
+    this.intensity = props.intensity ?? null;
+    this.durationHours = props.durationHours ?? null;
     this.productType = props.productType ?? "LOTION";
     this.generatesGram = props.generatesGram ?? true;
     this.stockUnits = props.stockUnits ?? 0;

@@ -27,6 +27,11 @@ export interface EssenceProps {
   gender?: string;
   /** Si el envío es gratuito en Armenia al incluir esta esencia. */
   freeShipping?: boolean;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   /** Saldo actual de esencia en mililitros. */
   stockMl?: number;
   /** Etiquetas de familias olfativas adicionales (many-to-many). */
@@ -59,6 +64,11 @@ export class Essence {
   public photoUrl?: string;
   public gender: string;
   public freeShipping: boolean;
+  public topNotes: string[];
+  public heartNotes: string[];
+  public baseNotes: string[];
+  public intensity?: number | null;
+  public durationHours?: number | null;
   public stockMl: number;
   public olfactiveTags?: { id: string; name: string }[];
   public active: boolean;
@@ -78,6 +88,11 @@ export class Essence {
     this.photoUrl = props.photoUrl;
     this.gender = props.gender ?? Gender.UNISEX;
     this.freeShipping = props.freeShipping ?? false;
+    this.topNotes = props.topNotes ?? [];
+    this.heartNotes = props.heartNotes ?? [];
+    this.baseNotes = props.baseNotes ?? [];
+    this.intensity = props.intensity ?? null;
+    this.durationHours = props.durationHours ?? null;
     this.stockMl = props.stockMl ?? 0;
     this.olfactiveTags = props.olfactiveTags;
     this.active = props.active;

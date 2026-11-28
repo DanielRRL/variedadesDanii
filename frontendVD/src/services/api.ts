@@ -238,6 +238,11 @@ export const createEssence = (data: {
   tagIds?: string[];
   gender?: string;
   freeShipping?: boolean;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
 }) => api.post('/api/essences', data);
 
 /**

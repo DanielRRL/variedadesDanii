@@ -664,4 +664,43 @@ describe.skipIf(!TEST_DB)("Sales API integration", () => {
     expect(paidQuote.body.data.deliveryFee).toBe(5000);
   });
 
+  it("guarda marca, notas, intensidad y duración en productos y esencias", async () => {
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    const family = await prisma.olfactiveFamily.findFirst();
+    expect(family).toBeTruthy();
+
+    const productResponse = await request(app).post("/api/admin/products").set(auth).send({
+      name: "Producto Perfil Test",
+      productType: "CREAM",
+      price: 18000,
+      stockUnits: 2,
+      brand: "Prestige",
+      olfactiveFamilyId: family.id,
+      topNotes: ["Bergamota", "Limón"],
+      heartNotes: ["Lavanda"],
+      baseNotes: ["Ámbar"],
+      intensity: 4,
+      durationHours: 8,
+    });
+    expect(productResponse.status).toBe(201);
+    expect(productResponse.body.data.brand).toBe("Prestige");
+    expect(productResponse.body.data.topNotes).toEqual(["Bergamota", "Limón"]);
+    expect(productResponse.body.data.intensity).toBe(4);
+    expect(productResponse.body.data.durationHours).toBe(8);
+
+    const essenceResponse = await request(app).post("/api/essences").set(auth).send({
+      name: "Esencia Perfil Test",
+      olfactiveFamilyId: family.id,
+      topNotes: ["Pera"],
+      heartNotes: ["Jazmín"],
+      baseNotes: ["Cedro"],
+      intensity: 3,
+      durationHours: 6,
+    });
+    expect(essenceResponse.status).toBe(201);
+    expect(essenceResponse.body.data.topNotes).toEqual(["Pera"]);
+    expect(essenceResponse.body.data.intensity).toBe(3);
+    expect(essenceResponse.body.data.durationHours).toBe(6);
+  });
+
 })

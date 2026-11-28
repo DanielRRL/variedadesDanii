@@ -36,6 +36,12 @@ function toEntity(e: any): Essence {
     houseId: e.houseId ?? undefined,
     photoUrl: e.photoUrl ?? undefined,
     gender: e.gender as string,
+    freeShipping: e.freeShipping ?? false,
+    topNotes: e.topNotes ?? [],
+    heartNotes: e.heartNotes ?? [],
+    baseNotes: e.baseNotes ?? [],
+    intensity: e.intensity,
+    durationHours: e.durationHours,
     stockMl: e.stockMl,
     house: e.house
       ? { id: e.house.id, name: e.house.name, handle: e.house.handle }
@@ -87,6 +93,11 @@ export class PrismaEssenceRepository implements IEssenceRepository {
         photoUrl: essence.photoUrl ?? null,
         gender: (essence.gender ?? "UNISEX") as any,
         freeShipping: essence.freeShipping ?? false,
+        topNotes: essence.topNotes ?? [],
+        heartNotes: essence.heartNotes ?? [],
+        baseNotes: essence.baseNotes ?? [],
+        intensity: essence.intensity ?? null,
+        durationHours: essence.durationHours ?? null,
         active: essence.active,
         ...(essence.olfactiveTags && essence.olfactiveTags.length > 0
           ? {

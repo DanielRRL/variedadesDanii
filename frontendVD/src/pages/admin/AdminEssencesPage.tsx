@@ -77,8 +77,27 @@ function MovementModal({ essence, onClose }: { essence: Essence; onClose: () => 
 
 // ─── Essence Form Modal (create / edit) ──────────────────────────────────────
 
-type EssenceFormData = { name: string; description: string; olfactiveFamilyId: string; inspirationBrand: string; houseId: string; tagIds: string[]; photoUrl: string; gender: string; freeShipping: boolean; };
-const EMPTY_FORM: EssenceFormData = { name: '', description: '', olfactiveFamilyId: '', inspirationBrand: '', houseId: '', tagIds: [], photoUrl: '', gender: 'UNISEX', freeShipping: false };
+type EssenceFormData = {
+  name: string;
+  description: string;
+  olfactiveFamilyId: string;
+  inspirationBrand: string;
+  houseId: string;
+  tagIds: string[];
+  photoUrl: string;
+  gender: string;
+  freeShipping: boolean;
+  topNotes: string;
+  heartNotes: string;
+  baseNotes: string;
+  intensity: string;
+  durationHours: string;
+};
+const EMPTY_FORM: EssenceFormData = {
+  name: '', description: '', olfactiveFamilyId: '', inspirationBrand: '',
+  houseId: '', tagIds: [], photoUrl: '', gender: 'UNISEX', freeShipping: false,
+  topNotes: '', heartNotes: '', baseNotes: '', intensity: '', durationHours: '',
+};
 
 function EssenceFormModal({ initial, open, onClose, onSubmit, loading, title, submitLabel, families, houses, onCreateFamily, onCreateHouse }: {
   initial: EssenceFormData; open: boolean; onClose: () => void; onSubmit: (d: EssenceFormData) => void;
@@ -173,6 +192,32 @@ function EssenceFormModal({ initial, open, onClose, onSubmit, loading, title, su
             </select>
           </div>
 
+          <div className="admin-essences__form-group">
+            <label className="admin-essences__form-label">Notas de salida</label>
+            <input value={form.topNotes} onChange={e => set('topNotes', e.target.value)} className="admin-essences__form-input" placeholder="Bergamota, limón..." />
+          </div>
+          <div className="admin-essences__form-group">
+            <label className="admin-essences__form-label">Notas de corazón</label>
+            <input value={form.heartNotes} onChange={e => set('heartNotes', e.target.value)} className="admin-essences__form-input" placeholder="Lavanda, geranio..." />
+          </div>
+          <div className="admin-essences__form-group">
+            <label className="admin-essences__form-label">Notas de fondo</label>
+            <input value={form.baseNotes} onChange={e => set('baseNotes', e.target.value)} className="admin-essences__form-input" placeholder="Ámbar, vainilla..." />
+          </div>
+          <div className="admin-essences__form-row">
+            <div className="admin-essences__form-group">
+              <label className="admin-essences__form-label">Intensidad (1–5)</label>
+              <select value={form.intensity} onChange={e => set('intensity', e.target.value)} className="admin-essences__form-select">
+                <option value="">Sin dato</option>
+                {[1,2,3,4,5].map(level => <option key={level} value={level}>{level}</option>)}
+              </select>
+            </div>
+            <div className="admin-essences__form-group">
+              <label className="admin-essences__form-label">Duración (horas)</label>
+              <input type="number" min={1} max={24} value={form.durationHours} onChange={e => set('durationHours', e.target.value)} className="admin-essences__form-input" placeholder="Ej: 6" />
+            </div>
+          </div>
+
           {/* ── Photo URL ────────────────────────────── */}
           <div className="admin-essences__field-group" style={{ gridColumn: '1 / -1' }}>
             <label className="admin-essences__label">Foto</label>
@@ -265,8 +310,8 @@ export default function AdminEssencesPage() {
   const q = search.toLowerCase();
   const filtered = q ? essences.filter(e => e.name.toLowerCase().includes(q) || e.olfactiveFamily?.name?.toLowerCase().includes(q) || (e.house?.name?.toLowerCase().includes(q)) || (e.house?.handle?.toLowerCase().includes(q))) : essences;
 
-  const handleCreate = async (form: EssenceFormData) => { setSaving(true); try { await createEssence({ name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds.length > 0 ? form.tagIds : undefined, gender: form.gender, freeShipping: form.freeShipping }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setCreateOpen(false); } catch { addToast('Error al crear esencia.', 'error'); } finally { setSaving(false); } };
-  const handleEdit = async (form: EssenceFormData) => { if (!editTarget) return; setSaving(true); try { await updateEssence(editTarget.id, { name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds, gender: form.gender, freeShipping: form.freeShipping }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setEditTarget(null); } catch { addToast('Error al actualizar esencia.', 'error'); } finally { setSaving(false); } };
+  const handleCreate = async (form: EssenceFormData) => { setSaving(true); try { await createEssence({ name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds.length > 0 ? form.tagIds : undefined, gender: form.gender, freeShipping: form.freeShipping, topNotes: form.topNotes.split(',').map(n => n.trim()).filter(Boolean), heartNotes: form.heartNotes.split(',').map(n => n.trim()).filter(Boolean), baseNotes: form.baseNotes.split(',').map(n => n.trim()).filter(Boolean), intensity: form.intensity ? Number(form.intensity) : null, durationHours: form.durationHours ? Number(form.durationHours) : null }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setCreateOpen(false); } catch { addToast('Error al crear esencia.', 'error'); } finally { setSaving(false); } };
+  const handleEdit = async (form: EssenceFormData) => { if (!editTarget) return; setSaving(true); try { await updateEssence(editTarget.id, { name: form.name, description: form.description || undefined, olfactiveFamilyId: form.olfactiveFamilyId, inspirationBrand: form.inspirationBrand || undefined, houseId: form.houseId || undefined, photoUrl: form.photoUrl || undefined, tagIds: form.tagIds, gender: form.gender, freeShipping: form.freeShipping, topNotes: form.topNotes.split(',').map(n => n.trim()).filter(Boolean), heartNotes: form.heartNotes.split(',').map(n => n.trim()).filter(Boolean), baseNotes: form.baseNotes.split(',').map(n => n.trim()).filter(Boolean), intensity: form.intensity ? Number(form.intensity) : null, durationHours: form.durationHours ? Number(form.durationHours) : null }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); setEditTarget(null); } catch { addToast('Error al actualizar esencia.', 'error'); } finally { setSaving(false); } };
   const handleToggle = async () => { if (!toggleTarget) return; const e = toggleTarget; setToggleTarget(null); const newActive = e.active === false ? true : (e.isActive === false ? true : false); try { await updateEssence(e.id, { active: newActive }); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); } catch { addToast('Error al cambiar estado.', 'error'); } };
   const handleDelete = async () => { if (!deleteTarget || !deletePassword) return; setDeleting(true); setDeleteError(''); try { await adminDeleteEssence(deleteTarget.id, deletePassword); queryClient.invalidateQueries({ queryKey: ['admin-essences'] }); queryClient.invalidateQueries({ queryKey: ['admin-low-stock'] }); setDeleteTarget(null); setDeletePassword(''); } catch (err: unknown) { const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message; setDeleteError(msg ?? 'Error al eliminar esencia.'); } finally { setDeleting(false); } };
   const handleCreateFamily = async (name: string) => { try { await createOlfactiveFamily(name); queryClient.invalidateQueries({ queryKey: ['olfactive-families'] }); } catch { addToast('Error al crear familia.', 'error'); } };
@@ -364,7 +409,7 @@ export default function AdminEssencesPage() {
       )}
 
       <EssenceFormModal initial={EMPTY_FORM} open={createOpen} onClose={() => setCreateOpen(false)} onSubmit={handleCreate} loading={saving} title="Nueva Esencia" submitLabel="Crear esencia" families={families} houses={houses} onCreateFamily={handleCreateFamily} onCreateHouse={handleCreateHouse} />
-      <EssenceFormModal initial={editTarget ? { name: editTarget.name, description: editTarget.description ?? '', olfactiveFamilyId: editTarget.olfactiveFamily?.id ?? '', inspirationBrand: editTarget.inspirationBrand ?? '', houseId: editTarget.houseId ?? '', tagIds: editTarget.olfactiveTags?.map(t => t.id) ?? [], photoUrl: editTarget.photoUrl || '', gender: editTarget.gender || 'UNISEX', freeShipping: Boolean(editTarget.freeShipping) } : EMPTY_FORM} open={!!editTarget} onClose={() => setEditTarget(null)} onSubmit={handleEdit} loading={saving} title="Editar Esencia" submitLabel="Guardar cambios" families={families} houses={houses} onCreateFamily={handleCreateFamily} onCreateHouse={handleCreateHouse} />
+      <EssenceFormModal initial={editTarget ? { name: editTarget.name, description: editTarget.description ?? '', olfactiveFamilyId: editTarget.olfactiveFamily?.id ?? '', inspirationBrand: editTarget.inspirationBrand ?? '', houseId: editTarget.houseId ?? '', tagIds: editTarget.olfactiveTags?.map(t => t.id) ?? [], photoUrl: editTarget.photoUrl || '', gender: editTarget.gender || 'UNISEX', freeShipping: Boolean(editTarget.freeShipping), topNotes: (editTarget.topNotes ?? []).join(', '), heartNotes: (editTarget.heartNotes ?? []).join(', '), baseNotes: (editTarget.baseNotes ?? []).join(', '), intensity: editTarget.intensity ? String(editTarget.intensity) : '', durationHours: editTarget.durationHours ? String(editTarget.durationHours) : '' } : EMPTY_FORM} open={!!editTarget} onClose={() => setEditTarget(null)} onSubmit={handleEdit} loading={saving} title="Editar Esencia" submitLabel="Guardar cambios" families={families} houses={houses} onCreateFamily={handleCreateFamily} onCreateHouse={handleCreateHouse} />
       {movementTarget && <MovementModal essence={movementTarget} onClose={() => setMovementTarget(null)} />}
 
       {/* Delete modal */}

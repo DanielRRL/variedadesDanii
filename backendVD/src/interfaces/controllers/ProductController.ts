@@ -32,15 +32,49 @@ import bcrypt from "bcrypt";
 import { getEssencePrice } from "../../config/pricing";
 import { SALE_STATUSES } from "../../config/orderStatuses";
 
+function parseNotes(value: unknown, field: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : null;
+  if (!raw) throw AppError.badRequest(`${field} must be an array of strings.`);
+  const notes = raw.map((note) => String(note).trim()).filter(Boolean);
+  if (notes.length > 12) throw AppError.badRequest(`${field} supports up to 12 notes.`);
+  return notes;
+}
+
+function parseOptionalInt(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw AppError.badRequest(`${field} must be an integer between ${min} and ${max}.`);
+  }
+  return parsed;
+}
+
 interface HomeCatalogItem {
   id: string;
   kind: "PRODUCT" | "ESSENCE";
   name: string;
+  brand?: string | null;
+  family?: string | null;
+  topNotes?: string[];
+  heartNotes?: string[];
+  baseNotes?: string[];
+  intensity?: number | null;
+  durationHours?: number | null;
   priceFrom: number;
   photoUrl: string | null;
   gender: string;
   productType?: string;
-  family?: string;
   stock: number;
   freeShipping: boolean;
   createdAt: string;
@@ -105,21 +139,14 @@ export class ProductController {
       const [products, essences, saleItems, favoriteRows] = await Promise.all([
         prisma.product.findMany({
           where: { active: true, stockUnits: { gt: 0 } },
-          select: {
-            id: true,
-            name: true,
-            price: true,
-            photoUrl: true,
-            gender: true,
-            productType: true,
-            stockUnits: true,
-            freeShipping: true,
-            createdAt: true,
-          },
+          include: { olfactiveFamily: { select: { name: true } } },
         }),
         prisma.essence.findMany({
           where: { active: true, stockMl: { gt: 0 } },
-          include: { olfactiveFamily: { select: { name: true } } },
+          include: {
+            olfactiveFamily: { select: { name: true } },
+            house: { select: { name: true } },
+          },
         }),
         prisma.orderItem.findMany({
           where: { order: { status: { in: [...SALE_STATUSES] } } },
@@ -156,6 +183,13 @@ export class ProductController {
         id: product.id,
         kind: "PRODUCT",
         name: product.name,
+        brand: product.brand,
+        family: product.olfactiveFamily?.name ?? null,
+        topNotes: product.topNotes,
+        heartNotes: product.heartNotes,
+        baseNotes: product.baseNotes,
+        intensity: product.intensity,
+        durationHours: product.durationHours,
         priceFrom: product.price,
         photoUrl: product.photoUrl,
         gender: product.gender,
@@ -171,6 +205,12 @@ export class ProductController {
         id: essence.id,
         kind: "ESSENCE",
         name: essence.name,
+        brand: essence.house?.name ?? essence.inspirationBrand ?? null,
+        topNotes: essence.topNotes,
+        heartNotes: essence.heartNotes,
+        baseNotes: essence.baseNotes,
+        intensity: essence.intensity,
+        durationHours: essence.durationHours,
         priceFrom: getEssencePrice(1, false),
         photoUrl: essence.photoUrl,
         gender: essence.gender,
@@ -275,6 +315,13 @@ export class ProductController {
         mlQuantity: category === "PERFUME" ? mlQuantity : undefined,
         price,
         gender: "UNISEX",
+        brand: null,
+        olfactiveFamilyId: null,
+        topNotes: [],
+        heartNotes: [],
+        baseNotes: [],
+        intensity: null,
+        durationHours: null,
         productType: "LOTION",
         generatesGram: category !== "PERFUME",
         stockUnits: 0,
@@ -342,6 +389,7 @@ export class ProductController {
     try {
       const {
         name, description, productType, price, stockUnits, photoUrl, gender, freeShipping,
+        brand, olfactiveFamilyId, topNotes, heartNotes, baseNotes, intensity, durationHours,
       } = req.body;
 
       // Validaciones
@@ -362,6 +410,11 @@ export class ProductController {
       if (freeShipping !== undefined && typeof freeShipping !== "boolean") {
         throw AppError.badRequest("freeShipping must be a boolean.");
       }
+      const parsedTopNotes = parseNotes(topNotes, "topNotes") ?? [];
+      const parsedHeartNotes = parseNotes(heartNotes, "heartNotes") ?? [];
+      const parsedBaseNotes = parseNotes(baseNotes, "baseNotes") ?? [];
+      const parsedIntensity = parseOptionalInt(intensity, "intensity", 1, 5) ?? null;
+      const parsedDuration = parseOptionalInt(durationHours, "durationHours", 1, 24) ?? null;
 
       const initialStock = Number(stockUnits ?? 0);
       const product = await prisma.$transaction(async (tx) => {
@@ -377,6 +430,13 @@ export class ProductController {
             photoUrl: photoUrl || null,
             gender: gender || "UNISEX",
             freeShipping: Boolean(freeShipping),
+            brand: brand ? String(brand).trim() : null,
+            olfactiveFamilyId: olfactiveFamilyId || null,
+            topNotes: parsedTopNotes,
+            heartNotes: parsedHeartNotes,
+            baseNotes: parsedBaseNotes,
+            intensity: parsedIntensity,
+            durationHours: parsedDuration,
             active: true,
           },
         });
@@ -415,6 +475,7 @@ export class ProductController {
       const id = param(req, "id");
       const {
         name, description, productType, price, stockUnits, photoUrl, active, gender, freeShipping,
+        brand, olfactiveFamilyId, topNotes, heartNotes, baseNotes, intensity, durationHours,
       } = req.body;
 
       // Validar productType si se envia
@@ -432,6 +493,11 @@ export class ProductController {
       if (freeShipping !== undefined && typeof freeShipping !== "boolean") {
         throw AppError.badRequest("freeShipping must be a boolean.");
       }
+      const parsedTopNotes = parseNotes(topNotes, "topNotes");
+      const parsedHeartNotes = parseNotes(heartNotes, "heartNotes");
+      const parsedBaseNotes = parseNotes(baseNotes, "baseNotes");
+      const parsedIntensity = parseOptionalInt(intensity, "intensity", 1, 5);
+      const parsedDuration = parseOptionalInt(durationHours, "durationHours", 1, 24);
 
       const updateData: Record<string, unknown> = {};
 
@@ -445,6 +511,13 @@ export class ProductController {
       if (photoUrl !== undefined) updateData.photoUrl = photoUrl;
       if (gender !== undefined) updateData.gender = gender;
       if (freeShipping !== undefined) updateData.freeShipping = freeShipping;
+      if (brand !== undefined) updateData.brand = brand ? String(brand).trim() : null;
+      if (olfactiveFamilyId !== undefined) updateData.olfactiveFamilyId = olfactiveFamilyId || null;
+      if (parsedTopNotes !== undefined) updateData.topNotes = parsedTopNotes;
+      if (parsedHeartNotes !== undefined) updateData.heartNotes = parsedHeartNotes;
+      if (parsedBaseNotes !== undefined) updateData.baseNotes = parsedBaseNotes;
+      if (parsedIntensity !== undefined) updateData.intensity = parsedIntensity;
+      if (parsedDuration !== undefined) updateData.durationHours = parsedDuration;
       if (active !== undefined) updateData.active = active;
 
       const product = await prisma.$transaction(async (tx) => {
@@ -526,6 +599,7 @@ export class ProductController {
       const [products, total] = await Promise.all([
         prisma.product.findMany({
           where,
+          include: { olfactiveFamily: { select: { id: true, name: true } } },
           orderBy: { createdAt: "desc" },
           skip: (page - 1) * limit,
           take: limit,

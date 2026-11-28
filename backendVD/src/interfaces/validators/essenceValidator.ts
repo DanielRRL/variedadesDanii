@@ -18,6 +18,12 @@ export const createEssenceValidator = [
   body("photoUrl").optional({ values: "falsy" }).isString().isLength({ max: 500 }),
   body("gender").optional().isIn(["MUJER", "HOMBRE", "UNISEX"]).withMessage("gender must be MUJER, HOMBRE or UNISEX"),
   body("freeShipping").optional().isBoolean().withMessage("freeShipping must be boolean"),
+  body("freeShipping").optional().isBoolean().withMessage("freeShipping must be boolean"),
+  body("topNotes").optional().isArray({ max: 12 }).withMessage("topNotes must be an array of up to 12 notes"),
+  body("heartNotes").optional().isArray({ max: 12 }).withMessage("heartNotes must be an array of up to 12 notes"),
+  body("baseNotes").optional().isArray({ max: 12 }).withMessage("baseNotes must be an array of up to 12 notes"),
+  body("intensity").optional({ nullable: true }).isInt({ min: 1, max: 5 }).withMessage("intensity must be between 1 and 5"),
+  body("durationHours").optional({ nullable: true }).isInt({ min: 1, max: 24 }).withMessage("durationHours must be between 1 and 24"),
 ];
 
 export const createFamilyValidator = [
@@ -46,4 +52,16 @@ export const updateEssenceValidator = [
   body("photoUrl").optional({ values: "falsy" }).isString().isLength({ max: 500 }),
   body("gender").optional().isIn(["MUJER", "HOMBRE", "UNISEX"]).withMessage("gender must be MUJER, HOMBRE or UNISEX"),
   body("freeShipping").optional().isBoolean().withMessage("freeShipping must be boolean"),
+  body("freeShipping").optional().isBoolean().withMessage("freeShipping must be boolean"),
+  body("topNotes").optional().isArray({ max: 12 }).withMessage("topNotes must be an array of up to 12 notes"),
+  body("heartNotes").optional().isArray({ max: 12 }).withMessage("heartNotes must be an array of up to 12 notes"),
+  body("baseNotes").optional().isArray({ max: 12 }).withMessage("baseNotes must be an array of up to 12 notes"),
+  body("intensity").optional({ nullable: true }).isInt({ min: 1, max: 5 }).withMessage("intensity must be between 1 and 5"),
+  body("durationHours").optional({ nullable: true }).isInt({ min: 1, max: 24 }).withMessage("durationHours must be between 1 and 24"),
+  body("freeShipping").optional().isBoolean().withMessage("freeShipping must be boolean"),
+  body("topNotes").optional().isArray({ max: 12 }).withMessage("topNotes must be an array of up to 12 notes"),
+  body("heartNotes").optional().isArray({ max: 12 }).withMessage("heartNotes must be an array of up to 12 notes"),
+  body("baseNotes").optional().isArray({ max: 12 }).withMessage("baseNotes must be an array of up to 12 notes"),
+  body("intensity").optional({ nullable: true }).isInt({ min: 1, max: 5 }).withMessage("intensity must be between 1 and 5"),
+  body("durationHours").optional({ nullable: true }).isInt({ min: 1, max: 24 }).withMessage("durationHours must be between 1 and 24"),
 ];

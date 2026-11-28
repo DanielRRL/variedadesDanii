@@ -25,6 +25,13 @@ function toProduct(p: any): Product {
     category: p.category,
     price: p.price,
     gender: p.gender as string,
+    brand: p.brand,
+    olfactiveFamilyId: p.olfactiveFamilyId,
+    topNotes: p.topNotes ?? [],
+    heartNotes: p.heartNotes ?? [],
+    baseNotes: p.baseNotes ?? [],
+    intensity: p.intensity,
+    durationHours: p.durationHours,
     productType: p.productType,
     generatesGram: p.generatesGram,
     stockUnits: p.stockUnits,
@@ -55,6 +62,7 @@ export class PrismaProductRepository implements IProductRepository {
       orderBy: { createdAt: "desc" },
       include: {
         essence: { include: { olfactiveFamily: true } },
+        olfactiveFamily: true,
         bottle: true,
       },
     });
@@ -73,6 +81,7 @@ export class PrismaProductRepository implements IProductRepository {
       where: { id },
       include: {
         essence: { include: { olfactiveFamily: true } },
+        olfactiveFamily: true,
         bottle: true,
       },
     });
@@ -92,6 +101,13 @@ export class PrismaProductRepository implements IProductRepository {
         mlQuantity: product.mlQuantity || undefined,
         price: product.price,
         gender: (product.gender ?? "UNISEX") as any,
+        brand: product.brand ?? null,
+        olfactiveFamilyId: product.olfactiveFamilyId ?? null,
+        topNotes: product.topNotes ?? [],
+        heartNotes: product.heartNotes ?? [],
+        baseNotes: product.baseNotes ?? [],
+        intensity: product.intensity ?? null,
+        durationHours: product.durationHours ?? null,
         active: product.active,
       },
     });
@@ -111,6 +127,13 @@ export class PrismaProductRepository implements IProductRepository {
         ...(data.mlQuantity !== undefined && { mlQuantity: data.mlQuantity || undefined }),
         ...(data.price && { price: data.price }),
         ...(data.gender && { gender: data.gender as any }),
+        ...(data.brand !== undefined && { brand: data.brand }),
+        ...(data.olfactiveFamilyId !== undefined && { olfactiveFamilyId: data.olfactiveFamilyId }),
+        ...(data.topNotes !== undefined && { topNotes: data.topNotes }),
+        ...(data.heartNotes !== undefined && { heartNotes: data.heartNotes }),
+        ...(data.baseNotes !== undefined && { baseNotes: data.baseNotes }),
+        ...(data.intensity !== undefined && { intensity: data.intensity }),
+        ...(data.durationHours !== undefined && { durationHours: data.durationHours }),
         ...(data.active !== undefined && { active: data.active }),
       },
     });

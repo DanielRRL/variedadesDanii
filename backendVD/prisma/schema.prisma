@@ -263,6 +263,7 @@ model OlfactiveFamily {
   name String @unique
 
   essences    Essence[]
+  products    Product[]
   /// Tabla pivote: etiquetas de familias olfativas asociadas a esencias
   essenceTags EssenceOlfactiveTag[]
 
@@ -301,6 +302,14 @@ model Essence {
   gender            Gender   @default(UNISEX)
   /// Si el envío es gratuito en Armenia al incluir esta esencia en el carrito.
   freeShipping      Boolean  @default(false) @map("free_shipping")
+  /// Notas olfativas: salida, corazon y fondo.
+  topNotes          String[] @default([]) @map("top_notes")
+  heartNotes        String[] @default([]) @map("heart_notes")
+  baseNotes         String[] @default([]) @map("base_notes")
+  /// Intensidad percibida en escala 1-5.
+  intensity         Int?     @map("intensity")
+  /// Duracion estimada en piel, en horas.
+  durationHours     Int?     @map("duration_hours")
   active            Boolean  @default(true)
   /// Saldo materializado de esencia en ml (se actualiza con cada movimiento)
   stockMl           Float    @default(0) @map("stock_ml")
@@ -375,13 +384,28 @@ model Product {
   gender        Gender      @default(UNISEX)
   /// Si el envío es gratuito en Armenia al incluir este producto en el carrito.
   freeShipping  Boolean     @default(false) @map("free_shipping")
+  /// Marca o laboratorio del producto: Prestige, Expressions, Esika, Avon, Natura, Zyson, Yamal, Label, etc.
+  brand         String?
+  /// Familia olfativa opcional para productos vendibles.
+  olfactiveFamilyId String? @map("olfactive_family_id")
+  /// Notas olfativas opcionales.
+  topNotes      String[]    @default([]) @map("top_notes")
+  heartNotes    String[]    @default([]) @map("heart_notes")
+  baseNotes     String[]    @default([]) @map("base_notes")
+  /// Intensidad percibida en escala 1-5.
+  intensity     Int?        @map("intensity")
+  /// Duracion estimada, en horas.
+  durationHours Int?        @map("duration_hours")
 
   essence    Essence?          @relation(fields: [essenceId], references: [id])
+  olfactiveFamily OlfactiveFamily? @relation(fields: [olfactiveFamilyId], references: [id])
   bottle     Bottle?           @relation(fields: [bottleId], references: [id])
   orderItems OrderItem[]
   movements  ProductMovement[]
 
   @@unique([essenceId, bottleId, mlQuantity])
+  @@index([brand])
+  @@index([olfactiveFamilyId])
   @@map("products")
 }
 
