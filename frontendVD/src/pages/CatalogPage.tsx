@@ -290,6 +290,11 @@ export default function CatalogPage() {
   const visibleProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;
   const remaining = filteredProducts.length - visibleCount;
+  const resultCount = effectiveType === 'ESSENCE'
+    ? filteredEssences.length
+    : effectiveType
+      ? filteredProducts.length
+      : filteredProducts.length + filteredEssences.length;
 
   const inStockCount = useMemo(() => visibleProducts.filter((p) => p.stockUnits > 0).length, [visibleProducts]);
 
@@ -406,7 +411,7 @@ export default function CatalogPage() {
               {activeFilterLabel && (
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-brand-pink">{activeFilterLabel}</span>
-                  <span className="text-xs text-muted">{filteredProducts.length + filteredEssences.length} resultados</span>
+                  <span className="text-xs text-muted">{resultCount} resultados</span>
                 </div>
               )}
               <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-medium text-brand-blue hover:underline">
