@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Variedades DANII">
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="#3A1024"/>
+  <path d="M45 31h17c25 0 42 14 42 33s-17 33-42 33H45V31Z" fill="none" stroke="#F7F4EF" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M73 31h15v11H73z" fill="#C99A3E"/>
+  <path d="M84 64c0 7-5 12-12 12s-12-5-12-12 12-18 12-18 12 11 12 18Z" fill="#D81B60"/>
+  <circle cx="72" cy="62" r="3.2" fill="#F7F4EF"/>
+</svg>

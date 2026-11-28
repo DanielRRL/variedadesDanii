@@ -1,22 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <circle cx="256" cy="256" r="210" fill="none" stroke="#ff2f92" stroke-width="10"/>
-  
-  <!-- Botella -->
-  <g transform="translate(0,-20)">
-    <rect x="215" y="135" width="82" height="28" rx="10" fill="#ff5aa9" stroke="#d81b72" stroke-width="3"/>
-    <rect x="235" y="160" width="42" height="22" rx="6" fill="#ff5aa9" stroke="#d81b72" stroke-width="3"/>
-    <rect x="200" y="180" width="112" height="150" rx="28" fill="white" stroke="#d81b72" stroke-width="4"/>
-    <rect x="215" y="195" width="82" height="120" rx="20" fill="none" stroke="#ffd2e6" stroke-width="8"/>
-  </g>
-
-  <!-- Texto -->
-  <text x="256" y="380" text-anchor="middle"
-        font-family="Comic Sans MS, Trebuchet MS, sans-serif"
-        font-size="34" font-weight="bold"
-        fill="#ff2f92">VARIEDADES</text>
-
-  <text x="256" y="440" text-anchor="middle"
-        font-family="Comic Sans MS, Trebuchet MS, sans-serif"
-        font-size="64" font-weight="bold"
-        fill="#ff2f92">DANII</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Variedades DANII">
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="#3A1024"/>
+  <path d="M45 31h17c25 0 42 14 42 33s-17 33-42 33H45V31Z" fill="none" stroke="#F7F4EF" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M73 31h15v11H73z" fill="#C99A3E"/>
+  <path d="M84 64c0 7-5 12-12 12s-12-5-12-12 12-18 12-18 12 11 12 18Z" fill="#D81B60"/>
+  <circle cx="72" cy="62" r="3.2" fill="#F7F4EF"/>
 </svg>
