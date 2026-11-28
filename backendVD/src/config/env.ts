@@ -26,7 +26,7 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   RATE_LIMIT_WINDOW_MS: numericString(900000),
-  RATE_LIMIT_MAX: numericString(100),
+  RATE_LIMIT_MAX: numericString(1000),
   LOG_TO_FILES: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 
   // Datos del negocio para la factura propia
