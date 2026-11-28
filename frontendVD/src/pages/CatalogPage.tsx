@@ -119,22 +119,25 @@ export default function CatalogPage() {
 
   const urlTipo = searchParams.get('tipo');
   const urlGenero = searchParams.get('genero');
+  const urlFamilia = searchParams.get('familia');
+  const urlQuery = searchParams.get('q') ?? '';
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [searchTerm, setSearchTerm] = useState(urlQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlQuery);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedType, setSelectedType] = useState('ALL');
   const [selectedGender, setSelectedGender] = useState('ALL');
 
   const isSearching = debouncedSearch.length > 0;
-  const hasUrlFilter = urlTipo !== null;
+  const hasUrlFilter = urlTipo !== null || urlFamilia !== null || urlQuery.length > 0;
   const hasChipFilter = selectedType !== 'ALL' || selectedGender !== 'ALL';
   const urlFilterType = urlTipo ? (URL_TYPE_MAP[urlTipo] ?? null) : null;
-  const effectiveType = urlFilterType ?? (selectedType !== 'ALL' ? selectedType : null);
+  const effectiveType = urlFamilia ? 'ESSENCE' : (urlFilterType ?? (selectedType !== 'ALL' ? selectedType : null));
   const effectiveGender = urlGenero ? urlGenero.toUpperCase() : (selectedGender !== 'ALL' ? selectedGender : null);
   const isGridMode = isSearching || hasUrlFilter || hasChipFilter;
 
   const activeFilterLabel = (() => {
+    if (urlFamilia) return urlFamilia;
     if (effectiveType === 'ESSENCE') return 'Esencias';
     if (effectiveType && TYPE_META[effectiveType]) return TYPE_META[effectiveType].title;
     if (effectiveGender) {
@@ -265,6 +268,13 @@ export default function CatalogPage() {
     if (effectiveGender) {
       list = list.filter((e) => e.gender === effectiveGender);
     }
+    if (urlFamilia) {
+      const family = urlFamilia.toLowerCase();
+      list = list.filter((e) =>
+        e.olfactiveFamily?.name?.toLowerCase() === family ||
+        e.olfactiveTags?.some((tag) => tag.name.toLowerCase() === family),
+      );
+    }
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
       list = list.filter((e) =>
@@ -275,7 +285,7 @@ export default function CatalogPage() {
       );
     }
     return list;
-  }, [allEssences, effectiveGender, debouncedSearch]);
+  }, [allEssences, effectiveGender, urlFamilia, debouncedSearch]);
 
   const visibleProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = visibleCount < filteredProducts.length;

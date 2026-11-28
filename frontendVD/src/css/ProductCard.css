@@ -233,3 +233,19 @@
     animation: none;
   }
 }
+
+
+.product-card__shipping-badge {
+  position: absolute;
+  left: 0.55rem;
+  top: 2.15rem;
+  z-index: 2;
+  border-radius: 999px;
+  background: #f4d28f;
+  color: #3a1024;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.45rem;
+  text-transform: uppercase;
+}

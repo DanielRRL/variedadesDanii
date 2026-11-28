@@ -1,0 +1,59 @@
+.bar {
+  background: var(--color-text-primary);
+  color: #fff;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+
+.inner {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 80rem;
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  text-align: center;
+}
+
+.item {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.item svg {
+  color: var(--color-brand-gold);
+  flex: none;
+}
+
+.link {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.separator {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+@media (max-width: 767px) {
+  .inner {
+    gap: 0.5rem;
+    justify-content: flex-start;
+    overflow-x: auto;
+    text-align: left;
+    scrollbar-width: none;
+  }
+
+  .inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .separator {
+    display: none;
+  }
+}

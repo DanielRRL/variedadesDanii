@@ -1,0 +1,135 @@
+.header {
+  background: rgba(247, 244, 239, 0.94);
+  border-bottom: 1px solid rgba(23, 19, 22, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: blur(16px);
+}
+
+.inner {
+  align-items: center;
+  display: flex;
+  gap: 1.5rem;
+  justify-content: space-between;
+  margin: 0 auto;
+  max-width: 80rem;
+  min-height: 4.5rem;
+  padding: 0 1.25rem;
+}
+
+.brand {
+  align-items: center;
+  color: var(--color-text-primary);
+  display: inline-flex;
+  gap: 0.7rem;
+  text-decoration: none;
+}
+
+.logo {
+  background: #fff;
+  border: 1px solid rgba(23, 19, 22, 0.1);
+  border-radius: 0.9rem;
+  height: 2.6rem;
+  object-fit: contain;
+  padding: 0.3rem;
+  width: 2.6rem;
+}
+
+.brandName {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.brandHint {
+  color: var(--color-muted);
+  display: block;
+  font-size: 0.625rem;
+  margin-top: 0.18rem;
+}
+
+.nav {
+  align-items: center;
+  display: flex;
+  gap: 1.4rem;
+}
+
+.navLink {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+
+.navLink:hover {
+  color: var(--color-brand-pink);
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.iconBtn {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  height: 2.5rem;
+  justify-content: center;
+  position: relative;
+  text-decoration: none;
+  transition: background 180ms ease;
+  width: 2.5rem;
+}
+
+.iconBtn:hover {
+  background: rgba(216, 27, 96, 0.08);
+}
+
+.cartBadge {
+  align-items: center;
+  background: var(--color-brand-pink);
+  border-radius: 999px;
+  color: #fff;
+  display: flex;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  height: 1rem;
+  justify-content: center;
+  min-width: 1rem;
+  padding: 0 0.2rem;
+  position: absolute;
+  right: 0.08rem;
+  top: 0.08rem;
+}
+
+@media (max-width: 767px) {
+  .inner {
+    min-height: 4rem;
+    padding: 0 1rem;
+  }
+
+  .nav {
+    display: none;
+  }
+
+  .logo {
+    height: 2.3rem;
+    width: 2.3rem;
+  }
+
+  .brandHint {
+    display: none;
+  }
+}

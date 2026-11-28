@@ -102,6 +102,10 @@ export default function ProductCard({ product }: ProductCardProps) {
           {GENDER_LABELS[product.gender] ?? 'Unisex'}
         </span>
 
+        {product.freeShipping && (
+          <span className="product-card__shipping-badge">Envío gratis</span>
+        )}
+
         {/* Favorite button */}
         <button
           onClick={handleFavorite}

@@ -1,0 +1,135 @@
+.section {
+  background: #f7f4ef;
+  padding: clamp(3.2rem, 6vw, 5rem) 1.25rem;
+}
+
+.inner {
+  margin: 0 auto;
+  max-width: 80rem;
+}
+
+.heading {
+  align-items: end;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 1.3rem;
+}
+
+.label {
+  color: #a07835;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.title {
+  color: #171316;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  margin: 0.35rem 0 0;
+}
+
+.link {
+  color: #171316;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+
+.card {
+  aspect-ratio: 4 / 3;
+  background: #e9dfd5;
+  border-radius: 1.1rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  position: relative;
+  text-decoration: none;
+}
+
+.card:first-child {
+  aspect-ratio: auto;
+}
+
+.card img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  transition: transform 600ms var(--ease-smooth);
+  width: 100%;
+}
+
+.card:hover img {
+  transform: scale(1.045);
+}
+
+.overlay {
+  background: linear-gradient(180deg, transparent 20%, rgba(23, 19, 22, 0.82));
+  inset: 0;
+  position: absolute;
+}
+
+.content {
+  padding: 1.2rem;
+  position: relative;
+  z-index: 1;
+}
+
+.eyebrow {
+  color: #f4d28f;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cardTitle {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2vw, 1.7rem);
+  font-weight: 500;
+  line-height: 1.05;
+  margin: 0.25rem 0 0;
+}
+
+.count {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.65rem;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 760px) {
+  .heading {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .grid {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    scrollbar-width: none;
+  }
+
+  .grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .card {
+    aspect-ratio: 4 / 3;
+    flex: 0 0 82%;
+  }
+}

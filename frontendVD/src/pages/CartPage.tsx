@@ -239,6 +239,7 @@ export default function CartPage() {
         subtotal: number;
         discount: number;
         deliveryFee: number;
+        freeShippingApplied?: boolean;
         total: number;
       }
     | undefined;
@@ -246,6 +247,7 @@ export default function CartPage() {
   const displaySubtotal = quote?.subtotal ?? subtotal;
   const displayDelivery = quote?.deliveryFee ?? deliveryFee;
   const displayDiscount = quote?.discount ?? 0;
+  const freeShippingApplied = quote?.freeShippingApplied ?? false;
   const finalTotal = quote?.total ?? subtotal + deliveryFee;
 
   // Determine why the button is disabled
@@ -413,7 +415,13 @@ export default function CartPage() {
           <div className="cart-summary__row">
             <span className="cart-summary__row-label">Domicilio</span>
             <span className={clsx('cart-summary__row-value', displayDelivery === 0 && 'cart-summary__row-value--free')}>
-              {displayDelivery > 0 ? `+${formatCOP(displayDelivery)}` : 'Gratis (recoger en tienda)'}
+              {deliveryType === 'delivery'
+                ? freeShippingApplied
+                  ? 'Gratis por producto elegible'
+                  : displayDelivery > 0
+                    ? `+${formatCOP(displayDelivery)}`
+                    : 'Gratis'
+                : 'Gratis (recoger en tienda)'}
             </span>
           </div>
 
